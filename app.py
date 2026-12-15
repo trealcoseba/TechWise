@@ -72,9 +72,12 @@ if "user_id" not in ss:
     st.query_params["uid"] = uid
     ss.user_id = uid
 
+def _active_uid() -> str:
+    return ss.get("auth_user_id") or ss.user_id
+
 if "page" not in ss:
     cid = st.query_params.get("chat")
-    if cid and (saved_msgs := db.get_messages(str(cid), ss.user_id)):
+    if cid and (saved_msgs := db.get_messages(str(cid), _active_uid())):
         ss.page = "chat"
         ss.chat_id = str(cid)
         ss.messages = saved_msgs
@@ -91,7 +94,6 @@ ss.setdefault("slot_idx", 0)
 
 def _flip_slot() -> None:
     ss.slot_idx = 1 - ss.get("slot_idx", 0)
-
 
 def go_chat(first_prompt: str | None = None) -> None:
     ss.page = "chat"
@@ -332,7 +334,7 @@ def sidebar() -> None:
                 ss.pending_prompt = CATEGORY_PROMPTS[name]
                 st.rerun()
 
-        history = db.list_conversations(ss.user_id, limit=10)
+        history = db.list_conversations( _active_uid(), limit=10)
         if history:
             html('<div class="tw-side-label">Recent chats</div>')
             for conv in history:
@@ -343,7 +345,7 @@ def sidebar() -> None:
                                 type="primary" if is_current else "secondary",
                                 use_container_width=True, key=f"hist_{conv['id']}"):
                     ss.chat_id = conv["id"]
-                    ss.messages = db.get_messages(conv["id"], ss.user_id)
+                    ss.messages = db.get_messages(conv["id"], _active_uid())
                     ss.category = conv["category"]
                     ss.page = "chat"
                     st.query_params["chat"] = conv["id"]
@@ -351,10 +353,49 @@ def sidebar() -> None:
                     st.rerun()
                 if c_del.button("", icon=":material/delete:", help="Delete chat",
                                 use_container_width=True, key=f"del_{conv['id']}"):
-                    db.delete_conversation(conv["id"], ss.user_id)
+                    db.delete_conversation(conv["id"], _active_uid())
                     if is_current:
                         new_chat()
                     st.rerun()
+
+        if db.auth_enabled():
+            html('<div class="tw-side-label">Account</div>')
+            if ss.get("auth_user_id"):
+                st.caption(f"Signed in as **{ss.get('auth_email', 'User')}**")
+                if st.button("Sign out", icon=":material/logout:", use_container_width=True):
+                    ss.pop("auth_user_id", None)
+                    ss.pop("auth_email", None)
+                    new_chat()
+                    st.rerun()
+            else:
+                with st.expander("Sign in to save builds forever"):
+                    tab_in, tab_up = st.tabs(["Sign in", "Sign up"])
+                    with tab_in, st.form("login_form", border=False):
+                        em = st.text_input("Email", key="li_em")
+                        pw = st.text_input("Password", type="password", key="li_pw")
+                        if st.form_submit_button("Sign in", type="primary", use_container_width=True):
+                            ok, res = db.sign_in(em, pw)
+                            if ok:
+                                db.claim_guest_chats(ss.user_id, res["id"])
+                                ss.auth_user_id = res["id"]
+                                ss.auth_email = res["email"]
+                                _flip_slot()
+                                st.rerun()
+                            else:
+                                st.error(res)
+                    with tab_up, st.form("signup_form", border=False):
+                        em = st.text_input("Email", key="su_em")
+                        pw = st.text_input("Password (min 6 chars)", type="password", key="su_pw")
+                        if st.form_submit_button("Create account", type="primary", use_container_width=True):
+                            ok, res = db.sign_up(em, pw)
+                            if ok:
+                                db.claim_guest_chats(ss.user_id, res["id"])
+                                ss.auth_user_id = res["id"]
+                                ss.auth_email = res["email"]
+                                _flip_slot()
+                                st.rerun()
+                            else:
+                                st.info(res)
 
         html('<div class="tw-side-label">Navigate</div>')
         st.button("Home", icon=":material/home:", use_container_width=True,
@@ -448,7 +489,7 @@ def chat() -> None:
                 is_retry = ss.pop("retrying", False)
                 if not ss.chat_id:
                     initial_title = ss.category or (prompt[:36] + ("…" if len(prompt) > 36 else ""))
-                    ss.chat_id = db.create_conversation(initial_title, ss.category, user_id=ss.user_id)
+                    ss.chat_id = db.create_conversation(initial_title, ss.category, user_id= _active_uid())
                     st.query_params["chat"] = ss.chat_id
                 db.add_message(ss.chat_id, "user", prompt)
 
@@ -470,7 +511,7 @@ def chat() -> None:
                                 txt += f"\n[Shown product sources: {items_str}]"
                         history.append({"role": m["role"], "content": txt})
 
-                    user_ctx = db.get_user_context_summary(ss.user_id, exclude_conv_id=ss.chat_id)
+                    user_ctx = db.get_user_context_summary(_active_uid(), exclude_conv_id=ss.chat_id)
                     slot = st.empty()
                     with slot, st.spinner("Thinking again…" if is_retry else "Thinking…"):
                         reply = get_techwise_reply(

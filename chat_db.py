@@ -1,14 +1,58 @@
-"""SQLite persistence layer for TechWise conversations and messages (isolated per visitor session)."""
+"""Hybrid persistence layer for TechWise: uses Supabase (PostgreSQL + Auth) when configured,
+and falls back to local SQLite automatically when offline or unconfigured.
+"""
 
 from contextlib import closing
 from datetime import datetime, timezone
 import json
+import os
 import sqlite3
 import uuid
+import requests
+import streamlit as st
 
 DB_PATH = "techwise_chats.db"
 
 
+def _get_secret(name: str) -> str | None:
+    try:
+        if name in st.secrets:
+            val = str(st.secrets[name]).strip()
+            if val and not val.startswith("your-"):
+                return val
+    except Exception:
+        pass
+    return os.getenv(name)
+
+
+def _sb_creds() -> tuple[str, str] | None:
+    url = _get_secret("SUPABASE_URL")
+    key = _get_secret("SUPABASE_KEY")
+    if url and key:
+        return url.rstrip("/"), key
+    return None
+
+
+def auth_enabled() -> bool:
+    return _sb_creds() is not None
+
+
+def _sb_headers(key: str, extra: dict | None = None) -> dict:
+    h = {
+        "apikey": key,
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json",
+    }
+    if extra:
+        h.update(extra)
+    return h
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+# --------------------------------------------------------------------------- SQLite fallback
 def _connect() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
@@ -16,7 +60,7 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
-def _init_db() -> None:
+def _init_sqlite() -> None:
     with closing(_connect()) as conn, conn:
         conn.executescript("""
             CREATE TABLE IF NOT EXISTS conversations (
@@ -43,29 +87,130 @@ def _init_db() -> None:
             conn.execute("ALTER TABLE conversations ADD COLUMN user_id TEXT NOT NULL DEFAULT 'legacy'")
 
 
-_init_db()
+if not auth_enabled():
+    _init_sqlite()
 
 
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+def _parse_build(raw) -> dict | None:
+    if not raw:
+        return None
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, str):
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError:
+            return None
+    return None
 
 
+# --------------------------------------------------------------------------- Auth (Supabase)
+def sign_up(email: str, password: str) -> tuple[bool, dict | str]:
+    creds = _sb_creds()
+    if not creds:
+        return False, "Cloud accounts are not configured yet."
+    url, key = creds
+    try:
+        r = requests.post(
+            f"{url}/auth/v1/signup",
+            headers=_sb_headers(key),
+            json={"email": email.strip(), "password": password},
+            timeout=10,
+        )
+        data = r.json()
+        if not r.ok:
+            return False, data.get("msg") or data.get("error_description") or data.get("message") or "Sign up failed."
+        user = data.get("user") or (data if data.get("id") else None)
+        if user and (data.get("access_token") or data.get("session")):
+            return True, {"id": user["id"], "email": user.get("email", email)}
+        if user:
+            return False, "Account created! Please check your email to confirm, then sign in."
+        return False, "Sign up failed. Please try again."
+    except Exception as e:
+        return False, f"Network error: {e}"
+
+
+def sign_in(email: str, password: str) -> tuple[bool, dict | str]:
+    creds = _sb_creds()
+    if not creds:
+        return False, "Cloud accounts are not configured yet."
+    url, key = creds
+    try:
+        r = requests.post(
+            f"{url}/auth/v1/token?grant_type=password",
+            headers=_sb_headers(key),
+            json={"email": email.strip(), "password": password},
+            timeout=10,
+        )
+        data = r.json()
+        if not r.ok:
+            return False, data.get("error_description") or data.get("msg") or "Invalid email or password."
+        user = data.get("user", {})
+        if user.get("id"):
+            return True, {"id": user["id"], "email": user.get("email", email)}
+        return False, "Login failed."
+    except Exception as e:
+        return False, f"Network error: {e}"
+
+
+def claim_guest_chats(guest_uid: str, auth_uid: str) -> None:
+    """Moves any chats created during the current guest session into the signed-in user's account."""
+    if not guest_uid or not auth_uid or guest_uid == auth_uid:
+        return
+    if creds := _sb_creds():
+        url, key = creds
+        requests.patch(
+            f"{url}/rest/v1/conversations?user_id=eq.{guest_uid}",
+            headers=_sb_headers(key),
+            json={"user_id": auth_uid},
+            timeout=10,
+        )
+    else:
+        with closing(_connect()) as conn, conn:
+            conn.execute("UPDATE conversations SET user_id = ? WHERE user_id = ?", (auth_uid, guest_uid))
+
+
+# --------------------------------------------------------------------------- CRUD
 def create_conversation(title: str, category: str | None = None, user_id: str = "default") -> str:
     conv_id = uuid.uuid4().hex[:12]
     now = _now()
+    clean_title = title.strip() or "New chat"
+    if creds := _sb_creds():
+        url, key = creds
+        requests.post(
+            f"{url}/rest/v1/conversations",
+            headers=_sb_headers(key, {"Prefer": "return=minimal"}),
+            json={"id": conv_id, "user_id": user_id, "title": clean_title,
+                  "category": category, "created_at": now, "updated_at": now},
+            timeout=10,
+        )
+        return conv_id
+
+    _init_sqlite()
     with closing(_connect()) as conn, conn:
         conn.execute(
             "INSERT INTO conversations (id, user_id, title, category, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (conv_id, user_id, title.strip() or "New chat", category, now, now),
+            (conv_id, user_id, clean_title, category, now, now),
         )
     return conv_id
 
 
 def update_conversation_title(conv_id: str, title: str) -> None:
+    now = _now()
+    if creds := _sb_creds():
+        url, key = creds
+        requests.patch(
+            f"{url}/rest/v1/conversations?id=eq.{conv_id}",
+            headers=_sb_headers(key),
+            json={"title": title.strip(), "updated_at": now},
+            timeout=10,
+        )
+        return
+
     with closing(_connect()) as conn, conn:
         conn.execute(
             "UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?",
-            (title.strip(), _now(), conv_id),
+            (title.strip(), now, conv_id),
         )
 
 
@@ -77,6 +222,23 @@ def add_message(
     is_error: bool = False,
 ) -> None:
     now = _now()
+    if creds := _sb_creds():
+        url, key = creds
+        requests.post(
+            f"{url}/rest/v1/messages",
+            headers=_sb_headers(key, {"Prefer": "return=minimal"}),
+            json={"conversation_id": conv_id, "role": role, "content": content,
+                  "build_json": build, "is_error": is_error, "created_at": now},
+            timeout=10,
+        )
+        requests.patch(
+            f"{url}/rest/v1/conversations?id=eq.{conv_id}",
+            headers=_sb_headers(key),
+            json={"updated_at": now},
+            timeout=10,
+        )
+        return
+
     build_json = json.dumps(build, ensure_ascii=False) if build else None
     with closing(_connect()) as conn, conn:
         conn.execute(
@@ -89,6 +251,21 @@ def add_message(
 
 def pop_last_two_messages(conv_id: str) -> None:
     """Removes the last failed assistant reply and user prompt on retry."""
+    if creds := _sb_creds():
+        url, key = creds
+        r = requests.get(
+            f"{url}/rest/v1/messages?conversation_id=eq.{conv_id}&select=id&order=id.desc&limit=2",
+            headers=_sb_headers(key),
+            timeout=10,
+        )
+        if r.ok and (ids := [str(row["id"]) for row in r.json()]):
+            requests.delete(
+                f"{url}/rest/v1/messages?id=in.({','.join(ids)})",
+                headers=_sb_headers(key),
+                timeout=10,
+            )
+        return
+
     with closing(_connect()) as conn, conn:
         conn.execute(
             """DELETE FROM messages WHERE id IN (
@@ -100,6 +277,19 @@ def pop_last_two_messages(conv_id: str) -> None:
 
 
 def list_conversations(user_id: str, limit: int = 12) -> list[dict]:
+    if creds := _sb_creds():
+        url, key = creds
+        try:
+            r = requests.get(
+                f"{url}/rest/v1/conversations?user_id=eq.{user_id}&select=id,title,category,updated_at&order=updated_at.desc&limit={limit}",
+                headers=_sb_headers(key),
+                timeout=10,
+            )
+            return r.json() if r.ok else []
+        except Exception:
+            return []
+
+    _init_sqlite()
     with closing(_connect()) as conn, conn:
         rows = conn.execute(
             "SELECT id, title, category, updated_at FROM conversations WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?",
@@ -109,6 +299,36 @@ def list_conversations(user_id: str, limit: int = 12) -> list[dict]:
 
 
 def get_messages(conv_id: str, user_id: str) -> list[dict]:
+    if creds := _sb_creds():
+        url, key = creds
+        try:
+            chk = requests.get(
+                f"{url}/rest/v1/conversations?id=eq.{conv_id}&user_id=eq.{user_id}&select=id",
+                headers=_sb_headers(key),
+                timeout=10,
+            )
+            if not chk.ok or not chk.json():
+                return []
+            r = requests.get(
+                f"{url}/rest/v1/messages?conversation_id=eq.{conv_id}&select=role,content,build_json,is_error&order=id.asc",
+                headers=_sb_headers(key),
+                timeout=10,
+            )
+            if not r.ok:
+                return []
+            return [
+                {
+                    "role": row["role"],
+                    "content": row["content"],
+                    "build": _parse_build(row.get("build_json")),
+                    "error": bool(row.get("is_error")),
+                }
+                for row in r.json()
+            ]
+        except Exception:
+            return []
+
+    _init_sqlite()
     with closing(_connect()) as conn, conn:
         rows = conn.execute(
             """SELECT m.role, m.content, m.build_json, m.is_error
@@ -122,7 +342,7 @@ def get_messages(conv_id: str, user_id: str) -> list[dict]:
         {
             "role": r["role"],
             "content": r["content"],
-            "build": json.loads(r["build_json"]) if r["build_json"] else None,
+            "build": _parse_build(r["build_json"]),
             "error": bool(r["is_error"]),
         }
         for r in rows
@@ -130,35 +350,32 @@ def get_messages(conv_id: str, user_id: str) -> list[dict]:
 
 
 def delete_conversation(conv_id: str, user_id: str) -> None:
+    if creds := _sb_creds():
+        url, key = creds
+        requests.delete(
+            f"{url}/rest/v1/conversations?id=eq.{conv_id}&user_id=eq.{user_id}",
+            headers=_sb_headers(key),
+            timeout=10,
+        )
+        return
+
     with closing(_connect()) as conn, conn:
         conn.execute("DELETE FROM conversations WHERE id = ? AND user_id = ?", (conv_id, user_id))
 
+
 def get_user_context_summary(user_id: str, exclude_conv_id: str | None = None, limit: int = 3) -> str:
     """Builds a brief summary of the user's past chats/builds for long-term context."""
-    with closing(_connect()) as conn, conn:
-        rows = conn.execute(
-            """SELECT id, title, category FROM conversations
-               WHERE user_id = ? AND (? IS NULL OR id != ?)
-               ORDER BY updated_at DESC LIMIT ?""",
-            (user_id, exclude_conv_id, exclude_conv_id, limit),
-        ).fetchall()
-
-        notes = []
-        for r in rows:
-            msgs = conn.execute(
-                "SELECT role, content, build_json FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 4",
-                (r["id"],),
-            ).fetchall()
-            build_info = ""
-            last_user = ""
-            for m in msgs:
-                if not build_info and m["build_json"]:
-                    b = json.loads(m["build_json"])
-                    if "parts" in b:
-                        parts = ", ".join(f"{k}:{p}" for k, p, _, _ in b["parts"][:4])
-                        build_info = f" (Built: {parts})"
-                if not last_user and m["role"] == "user":
-                    last_user = m["content"][:80]
-            notes.append(f"- Past chat '{r['title']}': {last_user}{build_info}")
-
+    convs = [c for c in list_conversations(user_id, limit=limit + 1) if c["id"] != exclude_conv_id][:limit]
+    notes = []
+    for c in convs:
+        msgs = get_messages(c["id"], user_id)[-4:]
+        build_info = ""
+        last_user = ""
+        for m in reversed(msgs):
+            if not build_info and m.get("build") and "parts" in m["build"]:
+                parts = ", ".join(f"{k}:{p}" for k, p, _, _ in m["build"]["parts"][:4])
+                build_info = f" (Built: {parts})"
+            if not last_user and m["role"] == "user":
+                last_user = m["content"][:80]
+        notes.append(f"- Past chat '{c['title']}': {last_user}{build_info}")
     return "\n".join(notes)
