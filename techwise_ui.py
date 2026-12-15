@@ -201,6 +201,38 @@ iframe[height="1"] {{ display: none !important; }}
 }}
 [data-testid="stSlider"] [role="slider"] {{ box-shadow: 0 0 14px var(--tw-glow); }}
 
+/* ---------- auth modal & ChatGPT-style pills ---------- */
+[role="dialog"] {{
+  background: #18181C !important;
+  border: 1px solid rgba(255, 255, 255, .12) !important;
+  border-radius: 24px !important;
+}}
+[role="dialog"] .stButton > button,
+[role="dialog"] .stFormSubmitButton > button {{
+  border-radius: 999px !important;
+  min-height: 44px !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  background: #232329 !important;
+  border: 1px solid rgba(255, 255, 255, .14) !important;
+  color: var(--tw-text) !important;
+}}
+[role="dialog"] .stButton > button:hover {{
+  background: #2C2C34 !important;
+  border-color: rgba(255, 255, 255, .28) !important;
+}}
+[role="dialog"] .stFormSubmitButton > button[kind="primary"] {{
+  background: #EDEDEF !important;
+  color: #09090B !important;
+  border: 0 !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+}}
+[role="dialog"] [data-testid="stTextInput"] > div > div {{
+  border-radius: 999px !important;
+  padding-left: 8px !important;
+}}
+
 @media (max-width: 860px) {{ .tw-hero h1 {{ font-size: 46px !important; }} }}
 </style>
 """

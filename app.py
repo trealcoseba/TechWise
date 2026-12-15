@@ -72,24 +72,33 @@ if "user_id" not in ss:
     st.query_params["uid"] = uid
     ss.user_id = uid
 
-def _google_auth_enabled() -> bool:
+def _oauth_enabled(provider: str) -> bool:
     try:
-        return hasattr(st, "login") and "auth" in st.secrets and "google" in st.secrets["auth"]
+        return hasattr(st, "login") and "auth" in st.secrets and provider in st.secrets["auth"]
     except Exception:
         return False
 
 
+def _oidc_user_id() -> str | None:
+    if not (_oauth_enabled("google") or _oauth_enabled("microsoft")):
+        return None
+    if not getattr(st.user, "is_logged_in", False):
+        return None
+    iss = str(st.user.get("iss", "")).lower()
+    prefix = "ms" if "microsoft" in iss else "google"
+    return f"{prefix}:{st.user.get('sub') or st.user.get('email')}"
+
+
 def _active_uid() -> str:
-    if _google_auth_enabled() and getattr(st.user, "is_logged_in", False):
-        return f"google:{st.user.get('sub') or st.user.get('email')}"
+    if oidc_uid := _oidc_user_id():
+        return oidc_uid
     return ss.get("auth_user_id") or ss.user_id
 
 
-if _google_auth_enabled() and getattr(st.user, "is_logged_in", False):
-    _g_uid = f"google:{st.user.get('sub') or st.user.get('email')}"
-    if ss.get("_claimed_for") != _g_uid:
-        db.claim_guest_chats(ss.user_id, _g_uid)
-        ss._claimed_for = _g_uid
+if _oidc_uid := _oidc_user_id():
+    if ss.get("_claimed_for") != _oidc_uid:
+        db.claim_guest_chats(ss.user_id, _oidc_uid)
+        ss._claimed_for = _oidc_uid
 
 if "page" not in ss:
     cid = st.query_params.get("chat")
@@ -244,16 +253,73 @@ def render_build(build: dict) -> None:
     st.write("Want me to adjust any component or tweak the budget?" if has_periph
              else "Want me to add a monitor and peripherals, or tweak the budget?")
 
-def render_account_button(prefix: str = "chat") -> None:
-    if not db.auth_enabled() and not _google_auth_enabled():
+@st.dialog(" ", width="small")
+def auth_dialog(default_mode: str = "login") -> None:
+    is_signup = default_mode == "signup"
+    title = "Create your account" if is_signup else "Log in or sign up"
+    html(f"""
+<div style="text-align:center;margin-bottom:14px">
+<h2 style="font-size:26px;font-weight:600;margin:0 0 6px">{title}</h2>
+<p style="font-size:13px;color:#A1A1AA;margin:0">Save your PC builds, chat history, and get tailored recommendations.</p>
+</div>""")
+
+    has_google = _oauth_enabled("google")
+    has_ms = _oauth_enabled("microsoft")
+    if has_google:
+        if st.button("Continue with Google", icon=":material/mail:", use_container_width=True, key="dlg_google"):
+            st.login("google")
+    if has_ms:
+        if st.button("Continue with Microsoft", icon=":material/window:", use_container_width=True, key="dlg_ms"):
+            st.login("microsoft")
+
+    if (has_google or has_ms) and db.auth_enabled():
+        html('<div style="display:flex;align-items:center;gap:12px;color:#8B8B94;font-size:11px;margin:10px 0">'
+             '<span style="flex:1;height:1px;background:rgba(255,255,255,.1)"></span>OR'
+             '<span style="flex:1;height:1px;background:rgba(255,255,255,.1)"></span></div>')
+
+    if db.auth_enabled():
+        tab_in, tab_up = st.tabs(["Log in", "Sign up"]) if not is_signup else st.tabs(["Sign up", "Log in"])
+        login_tab = tab_in if not is_signup else tab_up
+        signup_tab = tab_up if not is_signup else tab_in
+
+        with login_tab, st.form("dlg_login_form", border=False):
+            em = st.text_input("Email address", placeholder="Email address", label_visibility="collapsed", key="dlg_li_em")
+            pw = st.text_input("Password", type="password", placeholder="Password", label_visibility="collapsed", key="dlg_li_pw")
+            if st.form_submit_button("Continue", type="primary", use_container_width=True):
+                ok, res = db.sign_in(em, pw)
+                if ok:
+                    db.claim_guest_chats(ss.user_id, res["id"])
+                    ss.auth_user_id = res["id"]
+                    ss.auth_email = res["email"]
+                    _flip_slot()
+                    st.rerun()
+                else:
+                    st.error(res)
+
+        with signup_tab, st.form("dlg_signup_form", border=False):
+            em = st.text_input("Email address", placeholder="Email address", label_visibility="collapsed", key="dlg_su_em")
+            pw = st.text_input("Password", type="password", placeholder="Create password (min 6 chars)", label_visibility="collapsed", key="dlg_su_pw")
+            if st.form_submit_button("Continue", type="primary", use_container_width=True):
+                ok, res = db.sign_up(em, pw)
+                if ok:
+                    db.claim_guest_chats(ss.user_id, res["id"])
+                    ss.auth_user_id = res["id"]
+                    ss.auth_email = res["email"]
+                    _flip_slot()
+                    st.rerun()
+                else:
+                    st.info(res)
+
+
+def render_auth_controls(prefix: str = "chat") -> None:
+    if not db.auth_enabled() and not _oauth_enabled("google") and not _oauth_enabled("microsoft"):
         return
 
-    is_google = _google_auth_enabled() and getattr(st.user, "is_logged_in", False)
-    if is_google:
+    if _oidc_user_id():
         label = (st.user.get("given_name") or st.user.get("name") or st.user.get("email") or "Account")[:12]
         with st.popover(label, icon=":material/account_circle:", use_container_width=True):
-            st.caption(f"Signed in with Google as **{st.user.get('email', '')}**")
-            if st.button("Sign out", icon=":material/logout:", use_container_width=True, key=f"{prefix}_g_logout"):
+            st.caption(f"Signed in as **{st.user.get('email', '')}**")
+            if st.button("Sign out", icon=":material/logout:", use_container_width=True, key=f"{prefix}_oidc_out"):
                 ss.pop("_claimed_for", None)
                 new_chat()
                 st.logout()
@@ -263,57 +329,26 @@ def render_account_button(prefix: str = "chat") -> None:
         short_name = ss.get("auth_email", "Account").split("@")[0][:12]
         with st.popover(short_name, icon=":material/account_circle:", use_container_width=True):
             st.caption(f"Signed in as **{ss.get('auth_email', '')}**")
-            if st.button("Sign out", icon=":material/logout:", use_container_width=True, key=f"{prefix}_logout"):
+            if st.button("Sign out", icon=":material/logout:", use_container_width=True, key=f"{prefix}_em_out"):
                 ss.pop("auth_user_id", None)
                 ss.pop("auth_email", None)
                 new_chat()
                 st.rerun()
         return
 
-    with st.popover("Sign in", icon=":material/person:", use_container_width=True):
-        st.caption("Save your PC builds & chats across devices.")
-        if _google_auth_enabled():
-            if st.button("Continue with Google", type="primary", use_container_width=True, key=f"{prefix}_g_login"):
-                st.login("google")
-            if db.auth_enabled():
-                st.divider()
-
-        if db.auth_enabled():
-            tab_in, tab_up = st.tabs(["Email sign in", "Sign up"])
-            with tab_in, st.form(f"{prefix}_login_form", border=False):
-                em = st.text_input("Email", key=f"{prefix}_li_em")
-                pw = st.text_input("Password", type="password", key=f"{prefix}_li_pw")
-                if st.form_submit_button("Sign in", type="primary", use_container_width=True):
-                    ok, res = db.sign_in(em, pw)
-                    if ok:
-                        db.claim_guest_chats(ss.user_id, res["id"])
-                        ss.auth_user_id = res["id"]
-                        ss.auth_email = res["email"]
-                        _flip_slot()
-                        st.rerun()
-                    else:
-                        st.error(res)
-            with tab_up, st.form(f"{prefix}_signup_form", border=False):
-                em = st.text_input("Email", key=f"{prefix}_su_em")
-                pw = st.text_input("Password (min 6 chars)", type="password", key=f"{prefix}_su_pw")
-                if st.form_submit_button("Create account", type="primary", use_container_width=True):
-                    ok, res = db.sign_up(em, pw)
-                    if ok:
-                        db.claim_guest_chats(ss.user_id, res["id"])
-                        ss.auth_user_id = res["id"]
-                        ss.auth_email = res["email"]
-                        _flip_slot()
-                        st.rerun()
-                    else:
-                        st.info(res)
+    b1, b2 = st.columns(2)
+    if b1.button("Log in", type="primary", use_container_width=True, key=f"{prefix}_open_li"):
+        auth_dialog("login")
+    if b2.button("Sign up", use_container_width=True, key=f"{prefix}_open_su"):
+        auth_dialog("signup")
 
 # page: landing
 def landing() -> None:
-    nav_l, nav_auth, nav_r = st.columns([4, 1, 1], vertical_alignment="center")
+    nav_l, nav_auth, nav_r = st.columns([3.5, 1.5, 1], vertical_alignment="center")
     with nav_l:
         html(ui.logo())
     with nav_auth:
-        render_account_button("home")
+        render_auth_controls("home")
     with nav_r:
         st.button("Open app →", type="primary", use_container_width=True, on_click=go_chat)
 
@@ -483,6 +518,12 @@ def sidebar() -> None:
         st.write("")
         html("""<div class="tw-surf tw-note"><b>ⓘ Good to know</b><br>
 Prices are estimates, not guaranteed<br>No purchases are made in chat<br>Recommendations are unsponsored</div>""")
+        if (db.auth_enabled() or _oauth_enabled("google") or _oauth_enabled("microsoft")) and not _oidc_user_id() and not ss.get("auth_user_id"):
+            st.write("")
+            html("""<div class="tw-surf tw-note"><b>Get tailored builds</b><br>
+Log in to save your PC setups and chat history across devices.</div>""")
+            if st.button("Log in", use_container_width=True, key="side_login_btn"):
+                auth_dialog("login")
 
 
 def empty_state() -> None:
@@ -530,11 +571,11 @@ def decoder_panel() -> None:
 def chat() -> None:
     sidebar()
     title = next((m["build"]["title"] for m in ss.messages if m.get("build") and "title" in m["build"]), ss.category or "New chat")
-    h_l, h_tog, h_auth = st.columns([4, 1.4, 1.2], vertical_alignment="center")
+    h_l, h_tog, h_auth = st.columns([3.5, 1.3, 1.6], vertical_alignment="center")
     h_l.markdown(f'<div style="font-size:15px;color:#C9C9CF;font-weight:500">{title}</div>', unsafe_allow_html=True)
     h_tog.toggle("Beginner mode", value=True, key="beginner")
     with h_auth:
-        render_account_button("chat")
+        render_auth_controls("chat")
     st.divider()
 
     main, side = st.columns([3, 1], gap="large")
