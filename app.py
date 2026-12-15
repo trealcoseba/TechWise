@@ -228,12 +228,56 @@ def render_build(build: dict) -> None:
     st.write("Want me to adjust any component or tweak the budget?" if has_periph
              else "Want me to add a monitor and peripherals, or tweak the budget?")
 
+def render_account_button(prefix: str = "chat") -> None:
+    if not db.auth_enabled():
+        return
+    if ss.get("auth_user_id"):
+        short_name = ss.get("auth_email", "Account").split("@")[0][:12]
+        with st.popover(short_name, icon=":material/account_circle:", use_container_width=True):
+            st.caption(f"Signed in as **{ss.get('auth_email', '')}**")
+            if st.button("Sign out", icon=":material/logout:", use_container_width=True, key=f"{prefix}_logout"):
+                ss.pop("auth_user_id", None)
+                ss.pop("auth_email", None)
+                new_chat()
+                st.rerun()
+    else:
+        with st.popover("Sign in", icon=":material/person:", use_container_width=True):
+            st.caption("Save your PC builds & chats across devices.")
+            tab_in, tab_up = st.tabs(["Sign in", "Sign up"])
+            with tab_in, st.form(f"{prefix}_login_form", border=False):
+                em = st.text_input("Email", key=f"{prefix}_li_em")
+                pw = st.text_input("Password", type="password", key=f"{prefix}_li_pw")
+                if st.form_submit_button("Sign in", type="primary", use_container_width=True):
+                    ok, res = db.sign_in(em, pw)
+                    if ok:
+                        db.claim_guest_chats(ss.user_id, res["id"])
+                        ss.auth_user_id = res["id"]
+                        ss.auth_email = res["email"]
+                        _flip_slot()
+                        st.rerun()
+                    else:
+                        st.error(res)
+            with tab_up, st.form(f"{prefix}_signup_form", border=False):
+                em = st.text_input("Email", key=f"{prefix}_su_em")
+                pw = st.text_input("Password (min 6 chars)", type="password", key=f"{prefix}_su_pw")
+                if st.form_submit_button("Create account", type="primary", use_container_width=True):
+                    ok, res = db.sign_up(em, pw)
+                    if ok:
+                        db.claim_guest_chats(ss.user_id, res["id"])
+                        ss.auth_user_id = res["id"]
+                        ss.auth_email = res["email"]
+                        _flip_slot()
+                        st.rerun()
+                    else:
+                        st.info(res)
 
 # page: landing
 def landing() -> None:
-    nav_l, nav_r = st.columns([4, 1])
+    nav_l, nav_auth, nav_r = st.columns([4, 1, 1], vertical_alignment="center")
     with nav_l:
         html(ui.logo())
+    with nav_auth:
+        render_account_button("home")
     with nav_r:
         st.button("Open app →", type="primary", use_container_width=True, on_click=go_chat)
 
@@ -450,9 +494,11 @@ def decoder_panel() -> None:
 def chat() -> None:
     sidebar()
     title = next((m["build"]["title"] for m in ss.messages if m.get("build") and "title" in m["build"]), ss.category or "New chat")
-    h_l, h_r = st.columns([3, 1])
+    h_l, h_tog, h_auth = st.columns([4, 1.4, 1.2], vertical_alignment="center")
     h_l.markdown(f'<div style="font-size:15px;color:#C9C9CF;font-weight:500">{title}</div>', unsafe_allow_html=True)
-    h_r.toggle("Beginner mode", value=True, key="beginner")
+    h_tog.toggle("Beginner mode", value=True, key="beginner")
+    with h_auth:
+        render_account_button("chat")
     st.divider()
 
     main, side = st.columns([3, 1], gap="large")
