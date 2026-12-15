@@ -72,8 +72,24 @@ if "user_id" not in ss:
     st.query_params["uid"] = uid
     ss.user_id = uid
 
+def _google_auth_enabled() -> bool:
+    try:
+        return hasattr(st, "login") and "auth" in st.secrets and "google" in st.secrets["auth"]
+    except Exception:
+        return False
+
+
 def _active_uid() -> str:
+    if _google_auth_enabled() and getattr(st.user, "is_logged_in", False):
+        return f"google:{st.user.get('sub') or st.user.get('email')}"
     return ss.get("auth_user_id") or ss.user_id
+
+
+if _google_auth_enabled() and getattr(st.user, "is_logged_in", False):
+    _g_uid = f"google:{st.user.get('sub') or st.user.get('email')}"
+    if ss.get("_claimed_for") != _g_uid:
+        db.claim_guest_chats(ss.user_id, _g_uid)
+        ss._claimed_for = _g_uid
 
 if "page" not in ss:
     cid = st.query_params.get("chat")
@@ -229,8 +245,20 @@ def render_build(build: dict) -> None:
              else "Want me to add a monitor and peripherals, or tweak the budget?")
 
 def render_account_button(prefix: str = "chat") -> None:
-    if not db.auth_enabled():
+    if not db.auth_enabled() and not _google_auth_enabled():
         return
+
+    is_google = _google_auth_enabled() and getattr(st.user, "is_logged_in", False)
+    if is_google:
+        label = (st.user.get("given_name") or st.user.get("name") or st.user.get("email") or "Account")[:12]
+        with st.popover(label, icon=":material/account_circle:", use_container_width=True):
+            st.caption(f"Signed in with Google as **{st.user.get('email', '')}**")
+            if st.button("Sign out", icon=":material/logout:", use_container_width=True, key=f"{prefix}_g_logout"):
+                ss.pop("_claimed_for", None)
+                new_chat()
+                st.logout()
+        return
+
     if ss.get("auth_user_id"):
         short_name = ss.get("auth_email", "Account").split("@")[0][:12]
         with st.popover(short_name, icon=":material/account_circle:", use_container_width=True):
@@ -240,10 +268,18 @@ def render_account_button(prefix: str = "chat") -> None:
                 ss.pop("auth_email", None)
                 new_chat()
                 st.rerun()
-    else:
-        with st.popover("Sign in", icon=":material/person:", use_container_width=True):
-            st.caption("Save your PC builds & chats across devices.")
-            tab_in, tab_up = st.tabs(["Sign in", "Sign up"])
+        return
+
+    with st.popover("Sign in", icon=":material/person:", use_container_width=True):
+        st.caption("Save your PC builds & chats across devices.")
+        if _google_auth_enabled():
+            if st.button("Continue with Google", type="primary", use_container_width=True, key=f"{prefix}_g_login"):
+                st.login("google")
+            if db.auth_enabled():
+                st.divider()
+
+        if db.auth_enabled():
+            tab_in, tab_up = st.tabs(["Email sign in", "Sign up"])
             with tab_in, st.form(f"{prefix}_login_form", border=False):
                 em = st.text_input("Email", key=f"{prefix}_li_em")
                 pw = st.text_input("Password", type="password", key=f"{prefix}_li_pw")
