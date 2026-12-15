@@ -221,7 +221,9 @@ iframe[height="1"] {{ display: none !important; }}
   background: #2C2C34 !important;
   border-color: rgba(255, 255, 255, .28) !important;
 }}
-[role="dialog"] .stFormSubmitButton > button[kind="primary"] {{
+[role="dialog"] [data-testid="stBaseButton-primaryFormSubmit"],
+[role="dialog"] .stFormSubmitButton > button[kind="primary"],
+[role="dialog"] .stFormSubmitButton > button[kind="primaryFormSubmit"] {{
   background: #EDEDEF !important;
   color: #09090B !important;
   border: 0 !important;
@@ -231,6 +233,28 @@ iframe[height="1"] {{ display: none !important; }}
 [role="dialog"] [data-testid="stTextInput"] > div > div {{
   border-radius: 999px !important;
   padding-left: 8px !important;
+}}
+.st-key-dlg_google button, .st-key-dlg_ms button {{
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 10px !important;
+}}
+.st-key-dlg_google button::before, .st-key-dlg_ms button::before {{
+  content: "";
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}}
+.st-key-dlg_google button::before {{
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%234285F4' d='M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z'/%3E%3Cpath fill='%2334A853' d='M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z'/%3E%3Cpath fill='%23FBBC05' d='M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z'/%3E%3Cpath fill='%23EA4335' d='M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z'/%3E%3C/svg%3E");
+}}
+.st-key-dlg_ms button::before {{
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 21'%3E%3Crect x='1' y='1' width='9' height='9' fill='%23F25022'/%3E%3Crect x='11' y='1' width='9' height='9' fill='%237FBA00'/%3E%3Crect x='1' y='11' width='9' height='9' fill='%2300A4EF'/%3E%3Crect x='11' y='11' width='9' height='9' fill='%23FFB900'/%3E%3C/svg%3E");
 }}
 
 @media (max-width: 860px) {{ .tw-hero h1 {{ font-size: 46px !important; }} }}

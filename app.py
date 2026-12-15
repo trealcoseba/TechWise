@@ -266,10 +266,10 @@ def auth_dialog(default_mode: str = "login") -> None:
     has_google = _oauth_enabled("google")
     has_ms = _oauth_enabled("microsoft")
     if has_google:
-        if st.button("Continue with Google", icon=":material/mail:", use_container_width=True, key="dlg_google"):
+        if st.button("Continue with Google", use_container_width=True, key="dlg_google"):
             st.login("google")
     if has_ms:
-        if st.button("Continue with Microsoft", icon=":material/window:", use_container_width=True, key="dlg_ms"):
+        if st.button("Continue with Microsoft", use_container_width=True, key="dlg_ms"):
             st.login("microsoft")
 
     if (has_google or has_ms) and db.auth_enabled():
