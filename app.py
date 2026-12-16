@@ -590,6 +590,8 @@ def sidebar() -> None:
                 st.rerun()
 
         history = db.list_conversations(_active_uid(), limit=10)
+        if db_err := ss.get("_db_err"):
+            st.caption(f"⚠️ {db_err}")
         if history:
             html('<div class="tw-side-label">Recent chats</div>')
             for conv in history:

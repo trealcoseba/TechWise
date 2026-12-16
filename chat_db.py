@@ -4,13 +4,14 @@ and falls back to local SQLite automatically when offline or unconfigured.
 
 from contextlib import closing
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
+import re
 import sqlite3
 import uuid
 import requests
 import streamlit as st
-import hashlib
 
 DB_PATH = "techwise_chats.db"
 
@@ -30,8 +31,19 @@ def _sb_creds() -> tuple[str, str] | None:
     url = _get_secret("SUPABASE_URL")
     key = _get_secret("SUPABASE_KEY")
     if url and key:
-        return url.rstrip("/"), key
+        clean_url = re.sub(r"/rest/v1/?$", "", url.strip().rstrip("/"))
+        return clean_url, key
     return None
+
+
+def _set_db_err(msg: str | None) -> None:
+    try:
+        if msg:
+            st.session_state["_db_err"] = msg[:180]
+        else:
+            st.session_state.pop("_db_err", None)
+    except Exception:
+        pass
 
 
 def auth_enabled() -> bool:
@@ -165,9 +177,11 @@ def sign_in(email: str, password: str) -> tuple[bool, dict | str]:
     except Exception as e:
         return False, f"Network error: {e}"
 
+
 def _clear_db_cache() -> None:
     list_conversations.clear()
     get_messages.clear()
+
 
 def claim_guest_chats(guest_uid: str, auth_uid: str) -> None:
     """Moves any chats created during the current guest session into the signed-in user's account."""
@@ -175,16 +189,20 @@ def claim_guest_chats(guest_uid: str, auth_uid: str) -> None:
         return
     if creds := _sb_creds():
         url, key = creds
-        requests.patch(
-            f"{url}/rest/v1/conversations?user_id=eq.{guest_uid}",
-            headers=_sb_headers(key),
-            json={"user_id": auth_uid},
-            timeout=10,
-        )
+        try:
+            requests.patch(
+                f"{url}/rest/v1/conversations?user_id=eq.{guest_uid}",
+                headers=_sb_headers(key),
+                json={"user_id": auth_uid},
+                timeout=10,
+            )
+        except Exception:
+            pass
     else:
+        _init_sqlite()
         with closing(_connect()) as conn, conn:
             conn.execute("UPDATE conversations SET user_id = ? WHERE user_id = ?", (auth_uid, guest_uid))
-        _clear_db_cache()
+    _clear_db_cache()
 
 
 # --------------------------------------------------------------------------- CRUD
@@ -194,15 +212,21 @@ def create_conversation(title: str, category: str | None = None, user_id: str = 
     clean_title = title.strip() or "New chat"
     if creds := _sb_creds():
         url, key = creds
-        r = requests.post(
-            f"{url}/rest/v1/conversations",
-            headers=_sb_headers(key, {"Prefer": "return=minimal"}),
-            json={"id": conv_id, "user_id": user_id, "title": clean_title,
-                  "category": category, "created_at": now, "updated_at": now},
-            timeout=10,
-        )
-        if not r.ok:
-            print(f"[Supabase create_conversation error {r.status_code}]: {r.text[:200]}")
+        try:
+            r = requests.post(
+                f"{url}/rest/v1/conversations",
+                headers=_sb_headers(key, {"Prefer": "return=minimal"}),
+                json={"id": conv_id, "user_id": user_id, "title": clean_title,
+                      "category": category, "created_at": now, "updated_at": now},
+                timeout=10,
+            )
+            if not r.ok:
+                _set_db_err(f"Save chat failed ({r.status_code}): {r.text[:120]}")
+                print(f"[Supabase create_conversation error {r.status_code}]: {r.text[:200]}")
+            else:
+                _set_db_err(None)
+        except Exception as e:
+            _set_db_err(f"Save chat error: {e}")
         _clear_db_cache()
         return conv_id
 
@@ -220,12 +244,15 @@ def update_conversation_title(conv_id: str, title: str) -> None:
     now = _now()
     if creds := _sb_creds():
         url, key = creds
-        requests.patch(
-            f"{url}/rest/v1/conversations?id=eq.{conv_id}",
-            headers=_sb_headers(key),
-            json={"title": title.strip(), "updated_at": now},
-            timeout=10,
-        )
+        try:
+            requests.patch(
+                f"{url}/rest/v1/conversations?id=eq.{conv_id}",
+                headers=_sb_headers(key),
+                json={"title": title.strip(), "updated_at": now},
+                timeout=10,
+            )
+        except Exception:
+            pass
         _clear_db_cache()
         return
 
@@ -247,19 +274,25 @@ def add_message(
     now = _now()
     if creds := _sb_creds():
         url, key = creds
-        requests.post(
-            f"{url}/rest/v1/messages",
-            headers=_sb_headers(key, {"Prefer": "return=minimal"}),
-            json={"conversation_id": conv_id, "role": role, "content": content,
-                  "build_json": build, "is_error": is_error, "created_at": now},
-            timeout=10,
-        )
-        requests.patch(
-            f"{url}/rest/v1/conversations?id=eq.{conv_id}",
-            headers=_sb_headers(key),
-            json={"updated_at": now},
-            timeout=10,
-        )
+        try:
+            r = requests.post(
+                f"{url}/rest/v1/messages",
+                headers=_sb_headers(key, {"Prefer": "return=minimal"}),
+                json={"conversation_id": conv_id, "role": role, "content": content,
+                      "build_json": build, "is_error": is_error, "created_at": now},
+                timeout=10,
+            )
+            if not r.ok:
+                _set_db_err(f"Save msg failed ({r.status_code}): {r.text[:120]}")
+                print(f"[Supabase add_message error {r.status_code}]: {r.text[:200]}")
+            requests.patch(
+                f"{url}/rest/v1/conversations?id=eq.{conv_id}",
+                headers=_sb_headers(key),
+                json={"updated_at": now},
+                timeout=10,
+            )
+        except Exception as e:
+            _set_db_err(f"Save msg error: {e}")
         _clear_db_cache()
         return
 
@@ -271,24 +304,27 @@ def add_message(
             (conv_id, role, content, build_json, int(is_error), now),
         )
         conn.execute("UPDATE conversations SET updated_at = ? WHERE id = ?", (now, conv_id))
-        _clear_db_cache()
+    _clear_db_cache()
 
 
 def pop_last_two_messages(conv_id: str) -> None:
     """Removes the last failed assistant reply and user prompt on retry."""
     if creds := _sb_creds():
         url, key = creds
-        r = requests.get(
-            f"{url}/rest/v1/messages?conversation_id=eq.{conv_id}&select=id&order=id.desc&limit=2",
-            headers=_sb_headers(key),
-            timeout=10,
-        )
-        if r.ok and (ids := [str(row["id"]) for row in r.json()]):
-            requests.delete(
-                f"{url}/rest/v1/messages?id=in.({','.join(ids)})",
+        try:
+            r = requests.get(
+                f"{url}/rest/v1/messages?conversation_id=eq.{conv_id}&select=id&order=id.desc&limit=2",
                 headers=_sb_headers(key),
                 timeout=10,
             )
+            if r.ok and (ids := [str(row["id"]) for row in r.json()]):
+                requests.delete(
+                    f"{url}/rest/v1/messages?id=in.({','.join(ids)})",
+                    headers=_sb_headers(key),
+                    timeout=10,
+                )
+        except Exception:
+            pass
         _clear_db_cache()
         return
 
@@ -313,8 +349,12 @@ def list_conversations(user_id: str, limit: int = 12) -> list[dict]:
                 headers=_sb_headers(key),
                 timeout=10,
             )
-            return r.json() if r.ok else []
-        except Exception:
+            if not r.ok:
+                print(f"[Supabase list_conversations error {r.status_code}]: {r.text[:200]}")
+                return []
+            return r.json()
+        except Exception as e:
+            print(f"[Supabase list_conversations network error]: {e}")
             return []
 
     _init_sqlite()
@@ -324,6 +364,7 @@ def list_conversations(user_id: str, limit: int = 12) -> list[dict]:
             (user_id, limit),
         ).fetchall()
     return [dict(r) for r in rows]
+
 
 @st.cache_data(ttl=60, show_spinner=False)
 def get_messages(conv_id: str, user_id: str) -> list[dict]:
@@ -380,11 +421,14 @@ def get_messages(conv_id: str, user_id: str) -> list[dict]:
 def delete_conversation(conv_id: str, user_id: str) -> None:
     if creds := _sb_creds():
         url, key = creds
-        requests.delete(
-            f"{url}/rest/v1/conversations?id=eq.{conv_id}&user_id=eq.{user_id}",
-            headers=_sb_headers(key),
-            timeout=10,
-        )
+        try:
+            requests.delete(
+                f"{url}/rest/v1/conversations?id=eq.{conv_id}&user_id=eq.{user_id}",
+                headers=_sb_headers(key),
+                timeout=10,
+            )
+        except Exception:
+            pass
         _clear_db_cache()
         return
 
@@ -410,6 +454,7 @@ def get_user_context_summary(user_id: str, exclude_conv_id: str | None = None, l
         notes.append(f"- Past chat '{c['title']}': {last_user}{build_info}")
     return "\n".join(notes)
 
+
 # --------------------------------------------------------------------------- Shared Builds & Feedback
 def save_shared_build(build: dict) -> str:
     """Stores a build snapshot for public sharing without exposing private chats."""
@@ -417,7 +462,6 @@ def save_shared_build(build: dict) -> str:
     build_id = hashlib.sha256(sig.encode()).hexdigest()[:8]
     now = _now()
 
-    # Always save to local SQLite as an instant backup
     _init_sqlite()
     with closing(_connect()) as conn, conn:
         conn.execute(
@@ -425,7 +469,6 @@ def save_shared_build(build: dict) -> str:
             (build_id, json.dumps(build, ensure_ascii=False), now),
         )
 
-    # Save to Supabase for public web sharing
     if creds := _sb_creds():
         url, key = creds
         try:
@@ -445,7 +488,6 @@ def save_shared_build(build: dict) -> str:
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_shared_build(build_id: str) -> dict | None:
-    # 1. Try Supabase cloud first
     if creds := _sb_creds():
         url, key = creds
         try:
@@ -458,12 +500,9 @@ def get_shared_build(build_id: str) -> dict | None:
                 rows = r.json()
                 if rows:
                     return _parse_build(rows[0].get("build_json"))
-            else:
-                print(f"[Supabase get_shared_build error {r.status_code}]: {r.text[:200]}")
-        except Exception as e:
-            print(f"[Supabase get_shared_build network error]: {e}")
+        except Exception:
+            pass
 
-    # 2. Fallback to local SQLite
     _init_sqlite()
     try:
         with closing(_connect()) as conn, conn:
