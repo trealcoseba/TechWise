@@ -417,27 +417,35 @@ def save_shared_build(build: dict) -> str:
     build_id = hashlib.sha256(sig.encode()).hexdigest()[:8]
     now = _now()
 
-    if creds := _sb_creds():
-        url, key = creds
-        requests.post(
-            f"{url}/rest/v1/shared_builds?on_conflict=id",
-            headers=_sb_headers(key, {"Prefer": "resolution=merge-duplicates,return=minimal"}),
-            json={"id": build_id, "build_json": build, "created_at": now},
-            timeout=10,
-        )
-        return build_id
-
+    # Always save to local SQLite as an instant backup
     _init_sqlite()
     with closing(_connect()) as conn, conn:
         conn.execute(
-            "INSERT OR IGNORE INTO shared_builds (id, build_json, created_at) VALUES (?, ?, ?)",
+            "INSERT OR REPLACE INTO shared_builds (id, build_json, created_at) VALUES (?, ?, ?)",
             (build_id, json.dumps(build, ensure_ascii=False), now),
         )
+
+    # Save to Supabase for public web sharing
+    if creds := _sb_creds():
+        url, key = creds
+        try:
+            r = requests.post(
+                f"{url}/rest/v1/shared_builds?on_conflict=id",
+                headers=_sb_headers(key, {"Prefer": "resolution=merge-duplicates,return=minimal"}),
+                json={"id": build_id, "build_json": build, "created_at": now},
+                timeout=10,
+            )
+            if not r.ok:
+                print(f"[Supabase save_shared_build error {r.status_code}]: {r.text[:200]}")
+        except Exception as e:
+            print(f"[Supabase save_shared_build network error]: {e}")
+
     return build_id
 
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_shared_build(build_id: str) -> dict | None:
+    # 1. Try Supabase cloud first
     if creds := _sb_creds():
         url, key = creds
         try:
@@ -446,15 +454,23 @@ def get_shared_build(build_id: str) -> dict | None:
                 headers=_sb_headers(key),
                 timeout=10,
             )
-            rows = r.json() if r.ok else []
-            return _parse_build(rows[0].get("build_json")) if rows else None
-        except Exception:
-            return None
+            if r.ok:
+                rows = r.json()
+                if rows:
+                    return _parse_build(rows[0].get("build_json"))
+            else:
+                print(f"[Supabase get_shared_build error {r.status_code}]: {r.text[:200]}")
+        except Exception as e:
+            print(f"[Supabase get_shared_build network error]: {e}")
 
+    # 2. Fallback to local SQLite
     _init_sqlite()
-    with closing(_connect()) as conn, conn:
-        row = conn.execute("SELECT build_json FROM shared_builds WHERE id = ?", (build_id,)).fetchone()
-    return _parse_build(row["build_json"]) if row else None
+    try:
+        with closing(_connect()) as conn, conn:
+            row = conn.execute("SELECT build_json FROM shared_builds WHERE id = ?", (build_id,)).fetchone()
+        return _parse_build(row["build_json"]) if row else None
+    except Exception:
+        return None
 
 
 def save_feedback(user_id: str, conv_id: str | None, msg_idx: int, rating: int, prompt_preview: str = "") -> None:

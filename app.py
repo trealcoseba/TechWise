@@ -273,8 +273,12 @@ def render_build(build: dict, key_prefix: str = "b", allow_share: bool = True) -
 
     has_periph = any(p[0] in ("MON", "GEAR") for p in build["parts"])
     if allow_share:
-        st.write("Want me to adjust any component or tweak the budget?" if has_periph
-                 else "Want me to add a monitor and peripherals, or tweak the budget?")
+        if c_share.button("🔗 Share this build", use_container_width=True, key=f"share_{key_prefix}"):
+            bid = db.save_shared_build(build)
+            base_url = "https://techwise.streamlit.app"
+            if "localhost" in st.context.headers.get("Host", ""):
+                base_url = f"http://{st.context.headers.get('Host')}"
+            ss[f"share_url_{key_prefix}"] = f"{base_url}/?build={bid}"
 
 @st.dialog(" ", width="small")
 def auth_dialog(default_mode: str = "login") -> None:
@@ -673,9 +677,22 @@ def shared_build_view(build: dict) -> None:
 # router
 page_slot = st.empty()
 shared_bid = st.query_params.get("build")
-if shared_bid and re.match(r"^[a-f0-9]{8}$", str(shared_bid)) and (shared_b := db.get_shared_build(str(shared_bid))):
-    with page_slot.container():
-        shared_build_view(shared_b)
+
+if shared_bid and re.match(r"^[a-f0-9]{8}$", str(shared_bid)):
+    shared_b = db.get_shared_build(str(shared_bid))
+    if shared_b:
+        with page_slot.container():
+            shared_build_view(shared_b)
+    else:
+        with page_slot.container():
+            nav_l, nav_r = st.columns([4, 1.4], vertical_alignment="center")
+            with nav_l:
+                html(ui.logo())
+            st.divider()
+            st.warning("⚠️ Shared build not found or expired. Make sure your database is connected.")
+            if st.button("Go to TechWise Home →", type="primary"):
+                st.query_params.pop("build", None)
+                st.rerun()
 elif ss.page == "landing":
     with page_slot.container():
         landing()
