@@ -62,6 +62,20 @@ CATEGORY_PROMPTS = {
 
 QUICK_STARTS = ["Gaming PC under ₱40K", "Laptop for coding", "Best GPU for my budget", "Upgrade my PC"]
 
+_ACTIVE_KEYS: set[str] = set()
+
+
+def _safe_key(key: str) -> str:
+    """Guarantees Streamlit element keys are 100% unique within each render pass."""
+    if key not in _ACTIVE_KEYS:
+        _ACTIVE_KEYS.add(key)
+        return key
+    i = 2
+    while f"{key}_{i}" in _ACTIVE_KEYS:
+        i += 1
+    unique_key = f"{key}_{i}"
+    _ACTIVE_KEYS.add(unique_key)
+    return unique_key
 
 # state
 ss = st.session_state
@@ -263,9 +277,13 @@ def render_build(build: dict, key_prefix: str = "b", allow_share: bool = True) -
         st.caption("Tip: Ask for official receipts & warranty, and avoid swapping the PSU for a generic unbranded one.")
 
     if allow_share:
-        if c_share.button("🔗 Share this build", use_container_width=True, key=f"share_{key_prefix}"):
+        share_btn_key = _safe_key(f"share_{key_prefix}")
+        if c_share.button("🔗 Share this build", use_container_width=True, key=share_btn_key):
             bid = db.save_shared_build(build)
-            ss[f"share_url_{key_prefix}"] = f"https://techwise.streamlit.app/?build={bid}"
+            base_url = "https://techwise.streamlit.app"
+            if "localhost" in st.context.headers.get("Host", ""):
+                base_url = f"http://{st.context.headers.get('Host')}"
+            ss[f"share_url_{key_prefix}"] = f"{base_url}/?build={bid}"
 
     if share_url := ss.get(f"share_url_{key_prefix}"):
         st.caption("Shareable link (copy & send to friends):")
@@ -273,12 +291,8 @@ def render_build(build: dict, key_prefix: str = "b", allow_share: bool = True) -
 
     has_periph = any(p[0] in ("MON", "GEAR") for p in build["parts"])
     if allow_share:
-        if c_share.button("🔗 Share this build", use_container_width=True, key=f"share_{key_prefix}"):
-            bid = db.save_shared_build(build)
-            base_url = "https://techwise.streamlit.app"
-            if "localhost" in st.context.headers.get("Host", ""):
-                base_url = f"http://{st.context.headers.get('Host')}"
-            ss[f"share_url_{key_prefix}"] = f"{base_url}/?build={bid}"
+        st.write("Want me to adjust any component or tweak the budget?" if has_periph
+                 else "Want me to add a monitor and peripherals, or tweak the budget?")
 
 @st.dialog(" ", width="small")
 def auth_dialog(default_mode: str = "login") -> None:
@@ -548,6 +562,7 @@ def decoder_panel() -> None:
     else:
         html('<div class="tw-surf tw-note" style="border-style:dashed;text-align:center">Pick a term to see it explained in plain language.</div>')
 
+_ACTIVE_KEYS.clear()
 
 def chat() -> None:
     sidebar()
@@ -659,6 +674,8 @@ def chat() -> None:
             ss.pending_prompt = q.strip()
             st.rerun()
     st.caption("TechWise can make mistakes. Verify prices, availability and specs with official sources.")
+
+_ACTIVE_KEYS.clear()
 
 def shared_build_view(build: dict) -> None:
     nav_l, nav_r = st.columns([4, 1.4], vertical_alignment="center")
