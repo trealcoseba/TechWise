@@ -229,17 +229,31 @@ def render_laptop_cards(data: dict) -> None:
             f'<span class="tw-badge-soldered">{html_lib.escape(lap["ram_upgradable"])}</span>'
         )
         srcs = lap.get("sources", {})
-        pills = (
-            f'<a href="{srcs.get("datablitz", "#")}" target="_blank" rel="noopener noreferrer" '
-            f'style="font-size:11px;color:{ui.ACCENT};text-decoration:none;background:#1E1E23;'
-            f'border:1px solid rgba(255,255,255,.14);padding:4px 9px;border-radius:6px">DataBlitz ↗</a>'
-            f'<a href="{srcs.get("pcexpress", "#")}" target="_blank" rel="noopener noreferrer" '
-            f'style="font-size:11px;color:#C9C9CF;text-decoration:none;background:#1E1E23;'
-            f'border:1px solid rgba(255,255,255,.14);padding:4px 9px;border-radius:6px">PC Express ↗</a>'
-            f'<a href="{srcs.get("dynaquest", "#")}" target="_blank" rel="noopener noreferrer" '
-            f'style="font-size:11px;color:#C9C9CF;text-decoration:none;background:#1E1E23;'
-            f'border:1px solid rgba(255,255,255,.14);padding:4px 9px;border-radius:6px">DynaQuest ↗</a>'
-        )
+        stores_map = lap.get("stores", {})
+        store_pills = []
+        for store_name, fallback_key in (("DataBlitz", "datablitz"), ("PC Express", "pcexpress"), ("DynaQuest", "dynaquest")):
+            hit = stores_map.get(store_name)
+            if hit:
+                is_best = store_name == lap.get("live_store")
+                pill_style = (
+                    f"font-size:11px;color:#09090B;font-weight:600;text-decoration:none;"
+                    f"background:{ui.ACCENT};padding:4px 9px;border-radius:6px"
+                    if is_best else
+                    "font-size:11px;color:#EDEDEF;text-decoration:none;background:#1E1E23;"
+                    "border:1px solid rgba(255,255,255,.18);padding:4px 9px;border-radius:6px"
+                )
+                store_pills.append(
+                    f'<a href="{hit["url"]}" target="_blank" rel="noopener noreferrer" '
+                    f'title="{html_lib.escape(hit.get("title", ""), quote=True)}" '
+                    f'style="{pill_style}">{store_name} ₱{hit["price"]:,} ↗</a>'
+                )
+            else:
+                store_pills.append(
+                    f'<a href="{srcs.get(fallback_key, "#")}" target="_blank" rel="noopener noreferrer" '
+                    f'style="font-size:11px;color:#8B8B94;text-decoration:none;background:#1E1E23;'
+                    f'border:1px solid rgba(255,255,255,.08);padding:4px 9px;border-radius:6px">{store_name} ↗</a>'
+                )
+        pills = "".join(store_pills)
         pros = " · ".join(lap.get("pros", []))
         html(f"""
 <div class="tw-lap-card">

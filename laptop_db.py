@@ -2,6 +2,8 @@
 
 import re
 from urllib.parse import quote_plus
+from concurrent.futures import ThreadPoolExecutor
+import price_fetcher as pf
 
 LAPTOPS = [
     {
@@ -264,10 +266,19 @@ def recommend_laptops(budget_php: int, use_case: str = "General", max_results: i
         picks = sorted(under, key=lambda l: l["price_php"], reverse=True)[:max_results] if under else LAPTOPS[:2]
 
     laptop_cards = []
-    for lap in picks:
-        card = dict(lap)
-        card["sources"] = _laptop_sources(lap["name"])
-        laptop_cards.append(card)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        live_futures = {pool.submit(pf.fetch_live_laptop_price, lap["name"], lap["price_php"]): lap for lap in picks}
+        for fut, lap in live_futures.items():
+            card = dict(lap)
+            live = fut.result()
+            if live:
+                card["price_php"] = live["price"]
+                card["live_store"] = live["store"]
+                card["live_url"] = live["url"]
+                card["live_title"] = live["title"]
+                card["stores"] = live.get("stores", {})
+            card["sources"] = _laptop_sources(lap["name"])
+            laptop_cards.append(card)
 
     return {
         "title": f"Top laptops for {use_case} (within ~₱{budget_php // 1000}K)",

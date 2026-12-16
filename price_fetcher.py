@@ -258,3 +258,69 @@ def search_any_products(query: str, limit: int = 5) -> list[dict]:
         combined = f1.result() + f2.result() + f3.result()
 
     return combined[: limit * 3]
+
+def fetch_live_laptop_price(name: str, baseline: int) -> dict | None:
+    """Queries DataBlitz, PC Express, and DynaQuest in parallel for the exact live laptop price."""
+    clean = name.split("(")[0].strip()
+    clean = re.sub(r"\b\d{2}[A-Z0-9-]+\b", "", clean).strip()
+    cache_key = f"LAPTOP:{clean}"
+    now = time.time()
+    if cache_key in _CACHE:
+        ts, cached = _CACHE[cache_key]
+        if now - ts < _TTL_SECONDS:
+            return cached
+
+    # Required model tokens (e.g., ["ideapad", "slim"] or ["nitro", "v"])
+    tokens = [w for w in clean.lower().split() if w not in ("laptop", "notebook", "oled", "gaming", "pro", "air")][:2]
+
+    def _check(store: str, base_url: str) -> dict | None:
+        try:
+            r = requests.get(
+                f"{base_url}/search/suggest.json?q={quote_plus(clean)}&resources[type]=product&resources[limit]=6",
+                headers=_HEADERS,
+                timeout=2.5,
+            )
+            if not r.ok:
+                return None
+            prods = r.json().get("resources", {}).get("results", {}).get("products", [])
+            matches = []
+            for p in prods:
+                if not p.get("available", True):
+                    continue
+                title = unescape(p.get("title", ""))
+                low_title = title.lower()
+                price = float(re.sub(r"[^\d.]", "", str(p.get("price", "0"))) or 0)
+                if not (baseline * 0.70 <= price <= baseline * 1.35):
+                    continue
+                if any(b in low_title for b in ("bag", "sleeve", "backpack", "adapter", "charger", "mouse", "case")):
+                    continue
+                if all(t in low_title for t in tokens):
+                    url = p.get("url", "")
+                    full_url = f"{base_url}{url}" if url.startswith("/") else url
+                    matches.append({"store": store, "price": round(price), "title": title, "url": full_url})
+            return min(matches, key=lambda m: m["price"]) if matches else None
+        except Exception:
+            return None
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        futures = [
+            pool.submit(_check, "DataBlitz", "https://ecommerce.datablitz.com.ph"),
+            pool.submit(_check, "PC Express", "https://pcx.com.ph"),
+            pool.submit(_check, "DynaQuest", "https://dynaquestpc.com"),
+        ]
+        hits = [res for f in futures if (res := f.result()) is not None]
+
+    if not hits:
+        _CACHE[cache_key] = (now, None)
+        return None
+
+    best = min(hits, key=lambda h: h["price"])
+    result = {
+        "store": best["store"],
+        "price": best["price"],
+        "url": best["url"],
+        "title": best["title"],
+        "stores": {h["store"]: h for h in hits},
+    }
+    _CACHE[cache_key] = (now, result)
+    return result
