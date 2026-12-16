@@ -189,23 +189,8 @@ def _execute_tool(fn_name: str, args: dict, tavily_key: str | None) -> tuple[str
             resolution=str(args.get("resolution") or "1080p"),
             include_peripherals=bool(args.get("include_peripherals", False)),
         )
-        return json.dumps(build, ensure_ascii=False), build, []
-
-    if fn_name == "check_parts_compatibility":
-        raw_psu = re.sub(r"[^\d.]", "", str(args.get("psu_wattage") or 0))
-        out = hw.check_custom_parts(
-            cpu_query=str(args.get("cpu_query") or ""),
-            gpu_query=str(args.get("gpu_query") or ""),
-            psu_wattage=int(float(raw_psu)) if raw_psu else 0,
-        )
-        return out, None, []
-
-    if fn_name == "search_tech_knowledge":
-        return rag.query_rag(str(args.get("query") or "")), None, []
-
-    if fn_name == "web_search_prices_and_gadgets":
-        txt, srcs = rag.live_web_search_with_sources(str(args.get("query") or ""), tavily_api_key=tavily_key)
-        return txt, None, srcs
+        llm_build = {k: v for k, v in build.items() if k != "sources"}
+        return json.dumps(llm_build, ensure_ascii=False), build, []
 
     if fn_name == "recommend_laptops":
         raw_b = re.sub(r"[^\d.]", "", str(args.get("budget_php") or 45000))
@@ -214,7 +199,14 @@ def _execute_tool(fn_name: str, args: dict, tavily_key: str | None) -> tuple[str
             budget_php=budget_val,
             use_case=str(args.get("use_case") or "Student / General"),
         )
-        return json.dumps(laps_data, ensure_ascii=False), laps_data, []
+        llm_laps = {
+            "title": laps_data["title"],
+            "laptops": [
+                {k: v for k, v in l.items() if k not in ("sources", "stores", "live_url", "live_title")}
+                for l in laps_data["laptops"]
+            ],
+        }
+        return json.dumps(llm_laps, ensure_ascii=False), laps_data, []
 
     return "Unknown tool.", None, []
 
@@ -401,7 +393,7 @@ def _post_gemini_with_fallback(api_key: str, candidates: list[str], payload: dic
     """Posts to Gemini generateContent, skipping dead 404s and falling back on timeouts/429/503."""
     tried = []
     last_msg = ""
-    for model in candidates[:3]:
+    for model in candidates[:2]:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         try:
             r = requests.post(url, json=payload, timeout=12)
@@ -510,7 +502,7 @@ def _run_gemini(api_key: str, system_text: str, messages: list[dict], tavily_key
 @st.cache_data(ttl=3600, show_spinner=False)
 def _fetch_groq_models(api_key: str) -> list[str]:
     """Fetches and ranks active chat models available on this Groq API key (cached 1 hour)."""
-    client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1")
+    client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1", timeout=8.0, max_entries=0)
     skip_words = ("whisper", "guard", "tts", "orpheus", "playai", "distil", "compound")
     discovered = [
         m.id for m in client.models.list()
@@ -563,7 +555,7 @@ def _parse_text_tool_calls(text: str) -> list[tuple[str, dict]]:
 def _run_groq(api_key: str, system_text: str, messages: list[dict], tavily_key: str | None) -> dict:
     """Runs tool-calling loop using Groq's free tier with automatic model discovery, fallback, and XML tool parsing."""
     t0 = time.perf_counter()
-    client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1")
+    client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1", timeout=8.0, max_entries=0)
     discovered = _fetch_groq_models(api_key)
     cached = st.session_state.get("_groq_model")
     candidates = ([cached] if cached and cached in discovered else []) + [m for m in discovered if m != cached]
@@ -583,7 +575,7 @@ def _run_groq(api_key: str, system_text: str, messages: list[dict], tavily_key: 
         response = None
         last_err = None
         active_model = None
-        for model in candidates[:4]:
+        for model in candidates[:2]:
             kwargs = {"model": model, "messages": convo, "temperature": 0.3}
             if step < 4:
                 kwargs["tools"] = TOOLS
