@@ -648,7 +648,7 @@ def chat() -> None:
             if not ss.messages and "pending_prompt" not in ss:
                 empty_state()
             for idx, m in enumerate(ss.messages):
-                with st.chat_message(m["role"], avatar=None if m["role"] == "user" else ":material/memory:"):
+                with st.chat_message(m["role"], avatar=None):
                     st.markdown(m["content"])
                     if b := m.get("build"):
                         if "laptops" in b:
@@ -679,29 +679,14 @@ def chat() -> None:
                 is_retry = ss.pop("retrying", False)
                 if not ss.chat_id:
                     initial_title = ss.category or (prompt[:36] + ("…" if len(prompt) > 36 else ""))
-                    ss.chat_id = db.create_conversation(initial_title, ss.category, user_id=_active_uid())
+                    ss.chat_id = db.create_conversation(initial_title, ss.category, user_id=ss.user_id)
                     st.query_params["chat"] = ss.chat_id
                 db.add_message(ss.chat_id, "user", prompt)
 
                 ss.messages.append({"role": "user", "content": prompt})
                 with st.chat_message("user"):
                     st.markdown(prompt)
-                with st.chat_message("assistant", avatar=":material/memory:"):
-                    history = []
-                    for m in ss.messages:
-                        if m.get("error") and not m.get("build"):
-                            continue
-                        txt = m["content"]
-                        if b := m.get("build"):
-                            if "parts" in b:
-                                parts_str = ", ".join(f"{k}: {p}" for k, p, _, _ in b["parts"])
-                                txt += f"\n[Recommended PC parts: {parts_str}]"
-                            elif "_sources_only" in b:
-                                items_str = ", ".join(s["name"] for s in b["_sources_only"][:5])
-                                txt += f"\n[Shown product sources: {items_str}]"
-                        history.append({"role": m["role"], "content": txt})
-
-                    user_ctx = db.get_user_context_summary(_active_uid(), exclude_conv_id=ss.chat_id)
+                with st.chat_message("assistant", avatar=None):
                     slot = st.empty()
                 with slot:
                     html("""
