@@ -706,12 +706,9 @@ def chat() -> None:
                 with slot:
                     html("""
 <div class="tw-thinking-card">
-  <div class="tw-thinking-header">
-    <div class="tw-thinking-title">
-      <svg class="tw-thinking-spark" viewBox="0 0 24 24"><path d="M12 0L14.59 9.41L24 12L14.59 14.59L12 24L9.41 14.59L0 12L9.41 9.41L12 0Z"/></svg>
-      <span>TechWise is querying PH stores &amp; verifying specs…</span>
-    </div>
-    <span class="tw-thinking-tag">Agent RAG</span>
+  <div class="tw-thinking-title">
+    <svg class="tw-thinking-spark" viewBox="0 0 24 24"><path d="M12 0L14.59 9.41L24 12L14.59 14.59L12 24L9.41 14.59L0 12L9.41 9.41L12 0Z"/></svg>
+    <span>TechWise is querying PH stores &amp; verifying specs…</span>
   </div>
   <div class="tw-thinking-bar"></div>
 </div>""")

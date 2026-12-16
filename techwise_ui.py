@@ -140,6 +140,16 @@ iframe[height="1"] {{ display: none !important; }}
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] p + p {{
   margin-top: 8px !important;
 }}
+[data-testid="stChatMessageAvatarAssistant"] {{
+  background: var(--tw-surface-2) !important;
+  border: 1px solid rgba(184, 242, 90, 0.35) !important;
+  border-radius: 11px !important;
+  box-shadow: 0 0 18px var(--tw-glow) !important;
+}}
+[data-testid="stChatMessageAvatarAssistant"] svg {{
+  fill: var(--tw-accent) !important;
+  color: var(--tw-accent) !important;
+}}
 
 /* markdown tables from the model */
 [data-testid="stChatMessageContent"] table {{
