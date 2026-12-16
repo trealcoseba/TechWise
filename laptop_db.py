@@ -24,7 +24,7 @@ LAPTOPS = [
     {
         "name": "Lenovo IdeaPad Slim 3 15IAH8",
         "brand": "Lenovo",
-        "price_php": 31995,
+        "price_php": 33995,
         "category": "Coding & Student",
         "cpu": "Intel Core i5-12450H (8 cores / 12 threads)",
         "gpu": "Intel UHD Graphics",
@@ -41,7 +41,7 @@ LAPTOPS = [
     {
         "name": "Asus Vivobook Go 15 OLED (E1504F)",
         "brand": "Asus",
-        "price_php": 34995,
+        "price_php": 36995,
         "category": "Media & Student",
         "cpu": "AMD Ryzen 5 7520U (4 cores / 8 threads)",
         "gpu": "AMD Radeon 610M",
@@ -75,7 +75,7 @@ LAPTOPS = [
     {
         "name": "Lenovo LOQ 15IAX9 (Gaming)",
         "brand": "Lenovo",
-        "price_php": 48995,
+        "price_php": 49995,
         "category": "Budget Gaming & Dev",
         "cpu": "Intel Core i5-12450HX (8 cores / 12 threads)",
         "gpu": "NVIDIA GeForce RTX 3050 6GB GDDR6 (95W TGP)",
@@ -92,7 +92,7 @@ LAPTOPS = [
     {
         "name": "Apple MacBook Air 13\" (M2 Chip)",
         "brand": "Apple",
-        "price_php": 54990,
+        "price_php": 54999,
         "category": "Ultraportable & Dev",
         "cpu": "Apple M2 (8-core CPU / 8-core GPU / 16-core NPU)",
         "gpu": "Apple M2 Integrated 8-Core GPU",
@@ -109,7 +109,7 @@ LAPTOPS = [
     {
         "name": "Acer Nitro V 15 (ANV15-51-53DG)",
         "brand": "Acer",
-        "price_php": 53999,
+        "price_php": 54999,
         "category": "Mid-Range Gaming",
         "cpu": "Intel Core i5-13420H (8 cores / 12 threads)",
         "gpu": "NVIDIA GeForce RTX 4050 6GB GDDR6 (75W TGP)",
@@ -126,7 +126,7 @@ LAPTOPS = [
     {
         "name": "Lenovo LOQ 15IRX9 (RTX 4060)",
         "brand": "Lenovo",
-        "price_php": 62995,
+        "price_php": 64995,
         "category": "Sweet Spot Gaming & 3D",
         "cpu": "Intel Core i5-13450HX (10 cores / 16 threads)",
         "gpu": "NVIDIA GeForce RTX 4060 8GB GDDR6 (115W TGP)",
@@ -143,7 +143,7 @@ LAPTOPS = [
     {
         "name": "ASUS TUF Gaming A15 (FA507NV)",
         "brand": "Asus",
-        "price_php": 65995,
+        "price_php": 67995,
         "category": "Gaming & Big Battery",
         "cpu": "AMD Ryzen 7 7735HS (8 cores / 16 threads)",
         "gpu": "NVIDIA GeForce RTX 4060 8GB GDDR6 (140W Max TGP)",
@@ -160,7 +160,7 @@ LAPTOPS = [
     {
         "name": "Apple MacBook Pro 14\" (M3 / M4)",
         "brand": "Apple",
-        "price_php": 99990,
+        "price_php": 104990,
         "category": "Pro Creative & Workstation",
         "cpu": "Apple M3/M4 (8-core CPU / 10-core GPU, Hardware Ray Tracing)",
         "gpu": "Apple Integrated 10-Core GPU",

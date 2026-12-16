@@ -56,18 +56,19 @@ def _query_spec(key: str, name: str) -> tuple[str, list[str], list[str]]:
         return name, low.split()[:2], []
 
     if key == "RAM":
-        ddr = "ddr5" if "ddr5" in low else "ddr4"
-        gb = "32gb" if "32gb" in low else "16gb"
+        ddr = "DDR5" if "ddr5" in low else "DDR4"
+        gb = "32GB" if "32gb" in low else "16GB"
         spd = "6000" if "6000" in low else ("5200" if "5200" in low else "3200")
-        return f"{gb} {ddr} {spd} memory", [gb, ddr], ["sodimm", "so-dimm"]
+        return f"{ddr} {gb} {spd}", [gb.lower(), ddr.lower()], ["sodimm", "so-dimm"]
 
     if key == "SSD":
-        cap = "2tb" if "2tb" in low else ("1tb" if "1tb" in low else "500gb")
-        return f"{cap} nvme m.2 ssd", [cap, "nvme"], ["enclosure", "heatsink only"]
+        cap = "2TB" if "2tb" in low else ("1TB" if "1tb" in low else "500GB")
+        return f"{cap} NVMe PCIe", [cap.lower(), "nvme"], ["enclosure", "heatsink only"]
 
     if key == "PSU":
-        watt = next((w for w in low.split() if w.endswith("w")), "650w")
-        return f"{watt} 80+ power supply", [watt], ["sfx"]
+        watt = next((w for w in low.split() if w.endswith("w")), "650w").upper()
+        rating = "Gold" if "gold" in low else "Bronze"
+        return f"{watt} {rating} Power", [watt.lower()], ["sfx"]
 
     if key == "CASE":
         return name, low.split()[:2], []
@@ -94,7 +95,7 @@ def _query_spec(key: str, name: str) -> tuple[str, list[str], list[str]]:
 def _is_valid(title: str, price: float, key: str, tokens: list[str], forbid: list[str], baseline: int) -> bool:
     if price <= 0 or baseline <= 0:
         return False
-    if not (baseline * 0.50 <= price <= baseline * 1.85):
+    if not (baseline * 0.60 <= price <= baseline * 1.50):
         return False
     low = title.lower()
     if any(b in low for b in _BAD_WORDS) or any(f in low for f in forbid):

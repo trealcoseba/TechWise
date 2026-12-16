@@ -5,100 +5,100 @@ from urllib.parse import quote_plus
 import price_fetcher as pf
 
 CPUS = [
-    {"name": "AMD Ryzen 5 5600G", "socket": "AM4", "tdp": 65, "igpu": True, "game": 55, "prod": 62, "price": 6200,
+    {"name": "AMD Ryzen 5 5600G", "socket": "AM4", "tdp": 65, "igpu": True, "game": 55, "prod": 62, "price": 6750,
      "why": "6 cores with built-in graphics — ideal for tight budgets without a separate GPU"},
-    {"name": "AMD Ryzen 5 5600", "socket": "AM4", "tdp": 65, "igpu": False, "game": 76, "prod": 70, "price": 6500,
+    {"name": "AMD Ryzen 5 5600", "socket": "AM4", "tdp": 65, "igpu": False, "game": 76, "prod": 70, "price": 6850,
      "why": "6 cores — best value for 1080p gaming, coding, and multitasking"},
-    {"name": "Intel Core i5-12400F", "socket": "LGA1700", "tdp": 65, "igpu": False, "game": 78, "prod": 74, "price": 6800,
+    {"name": "Intel Core i5-12400F", "socket": "LGA1700", "tdp": 65, "igpu": False, "game": 78, "prod": 74, "price": 6950,
      "why": "6 performance cores — strong single-core speed for gaming and IDEs"},
-    {"name": "AMD Ryzen 5 7500F", "socket": "AM5", "tdp": 65, "igpu": False, "game": 88, "prod": 82, "price": 9800,
+    {"name": "AMD Ryzen 5 7500F", "socket": "AM5", "tdp": 65, "igpu": False, "game": 88, "prod": 82, "price": 9850,
      "why": "Modern AM5 DDR5 platform with long-term upgrade support"},
-    {"name": "AMD Ryzen 5 7600", "socket": "AM5", "tdp": 65, "igpu": True, "game": 89, "prod": 83, "price": 11500,
+    {"name": "AMD Ryzen 5 7600", "socket": "AM5", "tdp": 65, "igpu": True, "game": 89, "prod": 83, "price": 11850,
      "why": "Fast AM5 processor with integrated graphics backup"},
-    {"name": "Intel Core i5-14600K", "socket": "LGA1700", "tdp": 125, "igpu": True, "game": 94, "prod": 95, "price": 17500,
+    {"name": "Intel Core i5-14600K", "socket": "LGA1700", "tdp": 125, "igpu": True, "game": 94, "prod": 95, "price": 18950,
      "why": "14 cores — powerhouse for heavy video editing, rendering, and gaming"},
-    {"name": "AMD Ryzen 7 7800X3D", "socket": "AM5", "tdp": 120, "igpu": True, "game": 100, "prod": 88, "price": 23500,
+    {"name": "AMD Ryzen 7 7800X3D", "socket": "AM5", "tdp": 120, "igpu": True, "game": 100, "prod": 88, "price": 28950,
      "why": "3D V-Cache gaming king — unmatched frame rates at high refresh"},
 ]
 
 GPUS = [
     {"name": "Integrated Graphics (iGPU)", "tdp": 0, "length_mm": 0, "game": 25, "edit": 20, "vram": 0, "price": 0,
      "why": "Uses the CPU's built-in graphics — handles schoolwork, coding, and light esports"},
-    {"name": "AMD Radeon RX 6600 8GB", "tdp": 132, "length_mm": 200, "game": 68, "edit": 55, "vram": 8, "price": 12500,
+    {"name": "AMD Radeon RX 6600 8GB", "tdp": 132, "length_mm": 200, "game": 68, "edit": 55, "vram": 8, "price": 12950,
      "why": "Best budget dedicated GPU for smooth 1080p gaming"},
-    {"name": "NVIDIA RTX 4060 8GB", "tdp": 115, "length_mm": 240, "game": 78, "edit": 75, "vram": 8, "price": 18500,
+    {"name": "NVIDIA RTX 4060 8GB", "tdp": 115, "length_mm": 240, "game": 78, "edit": 75, "vram": 8, "price": 18950,
      "why": "High settings at 1080p with DLSS 3 and very low power draw"},
-    {"name": "AMD Radeon RX 7700 XT 12GB", "tdp": 245, "length_mm": 280, "game": 88, "edit": 72, "vram": 12, "price": 26500,
+    {"name": "AMD Radeon RX 7700 XT 12GB", "tdp": 245, "length_mm": 280, "game": 88, "edit": 72, "vram": 12, "price": 27500,
      "why": "12GB VRAM sweet spot for crisp 1440p gaming"},
-    {"name": "NVIDIA RTX 4070 Super 12GB", "tdp": 220, "length_mm": 260, "game": 93, "edit": 92, "vram": 12, "price": 37500,
+    {"name": "NVIDIA RTX 4070 Super 12GB", "tdp": 220, "length_mm": 260, "game": 93, "edit": 92, "vram": 12, "price": 39950,
      "why": "Excellent 1440p gaming and CUDA acceleration for 4K video editing"},
-    {"name": "NVIDIA RTX 4070 Ti Super 16GB", "tdp": 285, "length_mm": 305, "game": 97, "edit": 97, "vram": 16, "price": 51000,
+    {"name": "NVIDIA RTX 4070 Ti Super 16GB", "tdp": 285, "length_mm": 305, "game": 97, "edit": 97, "vram": 16, "price": 53950,
      "why": "16GB VRAM handles heavy 4K editing, AI workloads, and 4K gaming"},
-    {"name": "NVIDIA RTX 4080 Super 16GB", "tdp": 320, "length_mm": 320, "game": 100, "edit": 100, "vram": 16, "price": 64000,
+    {"name": "NVIDIA RTX 4080 Super 16GB", "tdp": 320, "length_mm": 320, "game": 100, "edit": 100, "vram": 16, "price": 67500,
      "why": "Flagship 4K gaming and professional workstation performance"},
 ]
 
 MOBOS = [
-    {"name": "MSI A520M-A PRO", "socket": "AM4", "chipset": "A520", "ram_type": "DDR4", "form_factor": "mATX", "price": 3300,
+    {"name": "MSI A520M-A PRO", "socket": "AM4", "chipset": "A520", "ram_type": "DDR4", "form_factor": "mATX", "price": 3350,
      "why": "Reliable entry-level AM4 board for budget builds"},
-    {"name": "MSI B550M PRO-VDH WIFI", "socket": "AM4", "chipset": "B550", "ram_type": "DDR4", "form_factor": "mATX", "price": 5400,
+    {"name": "MSI B550M PRO-VDH WIFI", "socket": "AM4", "chipset": "B550", "ram_type": "DDR4", "form_factor": "mATX", "price": 6150,
      "why": "AM4 board with built-in Wi-Fi, PCIe 4.0, and 4 RAM slots"},
-    {"name": "Gigabyte B760M DS3H DDR4", "socket": "LGA1700", "chipset": "B760", "ram_type": "DDR4", "form_factor": "mATX", "price": 6200,
+    {"name": "Gigabyte B760M DS3H DDR4", "socket": "LGA1700", "chipset": "B760", "ram_type": "DDR4", "form_factor": "mATX", "price": 6950,
      "why": "Solid LGA1700 board with 4 DDR4 slots and dual M.2"},
-    {"name": "MSI B650M GAMING WIFI", "socket": "AM5", "chipset": "B650", "ram_type": "DDR5", "form_factor": "mATX", "price": 7800,
+    {"name": "MSI B650M GAMING WIFI", "socket": "AM5", "chipset": "B650", "ram_type": "DDR5", "form_factor": "mATX", "price": 7450,
      "why": "AM5 DDR5 motherboard with Wi-Fi and future Ryzen support"},
-    {"name": "ASUS TUF GAMING B650-PLUS WIFI", "socket": "AM5", "chipset": "B650", "ram_type": "DDR5", "form_factor": "ATX", "price": 12500,
+    {"name": "ASUS TUF GAMING B650-PLUS WIFI", "socket": "AM5", "chipset": "B650", "ram_type": "DDR5", "form_factor": "ATX", "price": 13950,
      "why": "Full-size ATX AM5 board with heavy VRMs for high-end CPUs"},
 ]
 
 RAMS = [
-    {"name": "16GB (2x8GB) DDR4-3200", "ram_type": "DDR4", "gb": 16, "price": 2200,
+    {"name": "16GB (2x8GB) DDR4-3200", "ram_type": "DDR4", "gb": 16, "price": 2350,
      "why": "Dual-channel memory; plenty for gaming and programming"},
-    {"name": "32GB (2x16GB) DDR4-3200", "ram_type": "DDR4", "gb": 32, "price": 4000,
+    {"name": "32GB (2x16GB) DDR4-3200", "ram_type": "DDR4", "gb": 32, "price": 4450,
      "why": "Ideal for heavy multitasking, Docker, and video editing"},
-    {"name": "16GB (2x8GB) DDR5-5200", "ram_type": "DDR5", "gb": 16, "price": 3500,
+    {"name": "16GB (2x8GB) DDR5-5200", "ram_type": "DDR5", "gb": 16, "price": 3650,
      "why": "High-bandwidth DDR5 memory for AM5 platforms"},
-    {"name": "32GB (2x16GB) DDR5-6000", "ram_type": "DDR5", "gb": 32, "price": 6500,
+    {"name": "32GB (2x16GB) DDR5-6000", "ram_type": "DDR5", "gb": 32, "price": 6950,
      "why": "Sweet spot DDR5 speed and capacity for modern gaming & creative work"},
 ]
 
 SSDS = [
-    {"name": "500GB NVMe PCIe Gen 3", "gb": 500, "price": 2100,
+    {"name": "500GB NVMe PCIe Gen 3", "gb": 500, "price": 2350,
      "why": "Fast OS boot and essential app storage on a tight budget"},
-    {"name": "1TB NVMe PCIe Gen 4", "gb": 1000, "price": 3500,
+    {"name": "1TB NVMe PCIe Gen 4", "gb": 1000, "price": 4250,
      "why": "Fast boot and load times with ample space for games and projects"},
-    {"name": "2TB NVMe PCIe Gen 4", "gb": 2000, "price": 7200,
+    {"name": "2TB NVMe PCIe Gen 4", "gb": 2000, "price": 8250,
      "why": "Large high-speed storage for 4K video footage and big game libraries"},
 ]
 
 PSUS = [
-    {"name": "550W 80+ Bronze", "wattage": 550, "price": 2400,
+    {"name": "550W 80+ Bronze", "wattage": 550, "price": 2550,
      "why": "Reliable power for entry-level and mid-range builds"},
-    {"name": "650W 80+ Bronze", "wattage": 650, "price": 3000,
+    {"name": "650W 80+ Bronze", "wattage": 650, "price": 3250,
      "why": "Safe wattage headroom now and for future mid-range upgrades"},
-    {"name": "750W 80+ Gold", "wattage": 750, "price": 5200,
+    {"name": "750W 80+ Gold", "wattage": 750, "price": 5450,
      "why": "High-efficiency power supply for upper mid-range GPUs"},
-    {"name": "850W 80+ Gold", "wattage": 850, "price": 6800,
+    {"name": "850W 80+ Gold", "wattage": 850, "price": 7250,
      "why": "Heavy-duty wattage headroom for flagship GPUs and workstations"},
 ]
 
 CASES = [
-    {"name": "Tecware Nexus Air M2", "forms": ["mATX"], "max_gpu_mm": 300, "price": 1600,
+    {"name": "Tecware Nexus Air M2", "forms": ["mATX"], "max_gpu_mm": 300, "price": 1750,
      "why": "Compact mesh-front case for good airflow on a budget"},
-    {"name": "Montech Air 100 Lite", "forms": ["mATX"], "max_gpu_mm": 330, "price": 2300,
+    {"name": "Montech Air 100 Lite", "forms": ["mATX"], "max_gpu_mm": 330, "price": 2450,
      "why": "Spacious mATX mesh case with room for longer GPUs"},
-    {"name": "Montech Air 903 Base", "forms": ["ATX", "mATX"], "max_gpu_mm": 400, "price": 3800,
+    {"name": "Montech Air 903 Base", "forms": ["ATX", "mATX"], "max_gpu_mm": 400, "price": 3850,
      "why": "High-airflow ATX tower that fits even massive flagship GPUs"},
 ]
 
 MONITORS = [
-    {"name": '24" 1080p 100Hz IPS Monitor', "res": "1080p", "score": 55, "price": 4500,
+    {"name": '24" 1080p 100Hz IPS Monitor', "res": "1080p", "score": 55, "price": 4450,
      "why": "Crisp budget IPS display for schoolwork, coding, and casual gaming"},
-    {"name": '24" 1080p 180Hz IPS Gaming Monitor', "res": "1080p", "score": 78, "price": 7200,
+    {"name": '24" 1080p 180Hz IPS Gaming Monitor', "res": "1080p", "score": 78, "price": 6950,
      "why": "Fast high-refresh IPS panel for smooth esports and gaming"},
-    {"name": '27" 1440p 165Hz IPS Monitor', "res": "1440p", "score": 90, "price": 13500,
+    {"name": '27" 1440p 165Hz IPS Monitor', "res": "1440p", "score": 90, "price": 12950,
      "why": "Sharp QHD workspace great for 1440p gaming, coding, and editing"},
-    {"name": '27" 4K IPS Monitor', "res": "4K", "score": 100, "price": 21000,
+    {"name": '27" 4K IPS Monitor', "res": "4K", "score": 100, "price": 19950,
      "why": "Ultra-sharp 4K display for creative work and high-res gaming"},
 ]
 
