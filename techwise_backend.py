@@ -11,6 +11,7 @@ import streamlit as st
 from openai import APIStatusError, OpenAI
 
 import hardware_db as hw
+import laptop_db as ldb
 import rag_engine as rag
 
 SYSTEM_PROMPT = """You are TechWise, an expert, approachable, and objective AI hardware consultant developed by Group Veveco. Your mission is to help students, gamers, professionals, and beginners find the right computers, laptops, gadgets, and PC components tailored to their budget and practical needs.
@@ -28,6 +29,7 @@ SYSTEM_PROMPT = """You are TechWise, an expert, approachable, and objective AI h
 - `search_tech_knowledge`: Call this to retrieve verified hardware explanations, VRAM/DDR/PSU guidelines, and buying advice from TechWise's RAG knowledge base.
 - `web_search_prices_and_gadgets`: Call this when recommending laptops, smartphones, tablets, peripherals, or checking current live Philippine prices (e.g., Shopee/Lazada/Datablitz/Bermor) and latest releases.
 - After 1–2 tool searches, synthesize a clear answer—do not repeat searches unnecessarily.
+- `recommend_laptops`: Call this whenever the user asks for a laptop recommendation, student notebook, or gaming laptop for a budget. It returns verified Philippine models with exact prices, RAM upgradeability, weight, and store links rendered automatically below your message—so keep your text reply as a helpful breakdown of their differences!
 
 3. Strict Guardrails & Constraints:
 - Do NOT invent specifications, benchmark figures, or exact store stock listings.
@@ -106,6 +108,21 @@ TOOLS = [
                     "query": {"type": "string", "description": "Specific search query (include 'Philippines price' when checking local pricing)."}
                 },
                 "required": ["query"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "recommend_laptops",
+            "description": "Recommends 2-3 verified, real Philippine laptops matching the user's budget and use case (e.g., student, CS/programming, gaming, creative work).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "budget_php": {"type": "integer", "description": "Budget in Philippine Pesos (e.g. 45000)."},
+                    "use_case": {"type": "string", "description": "Primary use: Student/Coding, Gaming, Video editing/Creative, or Thin & Light."}
+                },
+                "required": ["budget_php"]
             }
         }
     }
@@ -190,6 +207,15 @@ def _execute_tool(fn_name: str, args: dict, tavily_key: str | None) -> tuple[str
         txt, srcs = rag.live_web_search_with_sources(str(args.get("query") or ""), tavily_api_key=tavily_key)
         return txt, None, srcs
 
+    if fn_name == "recommend_laptops":
+        raw_b = re.sub(r"[^\d.]", "", str(args.get("budget_php") or 45000))
+        budget_val = int(float(raw_b)) if raw_b else 45000
+        laps_data = ldb.recommend_laptops(
+            budget_php=budget_val,
+            use_case=str(args.get("use_case") or "Student / General"),
+        )
+        return json.dumps(laps_data, ensure_ascii=False), laps_data, []
+
     return "Unknown tool.", None, []
 
 
@@ -208,13 +234,14 @@ def _extract_budget(text: str) -> int | None:
 
 
 def _local_smart_fallback(messages: list[dict], category: str | None = None, reason: str = "") -> dict:
-    """Handles user prompts locally via Deterministic Builder + ChromaDB RAG + Live Web Search if cloud AI fails."""
+    """Handles user prompts locally via Deterministic Builder + Laptop Catalog + ChromaDB RAG + Live Web Search if cloud AI fails."""
     user_text = messages[-1]["content"]
     low = user_text.lower().strip()
     clean_low = low.strip("!?., ")
     budget = _extract_budget(user_text)
     note = f"\n\n*(Cloud AI busy — answered via local engine & live search. Details: `{reason[:120]}`)*" if reason else ""
 
+    # 1. Warm, natural greetings
     if clean_low in ("hi", "hello", "hey", "yo", "sup", "good morning", "good afternoon", "good evening"):
         return {
             "content": "Hello! I'm **TechWise**, your AI hardware consultant. How can I help you today—looking for a PC build, laptop, smartphone, or advice on specs?",
@@ -226,6 +253,7 @@ def _local_smart_fallback(messages: list[dict], category: str | None = None, rea
             "can_retry": True,
         }
 
+    # 2. Strict tech-only guardrail
     tech_words = (
         "pc", "computer", "laptop", "notebook", "macbook", "phone", "smartphone", "iphone", "android",
         "tablet", "ipad", "monitor", "screen", "display", "cpu", "processor", "ryzen", "intel", "core",
@@ -245,6 +273,24 @@ def _local_smart_fallback(messages: list[dict], category: str | None = None, rea
             "can_retry": True,
         }
 
+    # 3. Structured Philippine laptop recommendations
+    is_laptop = any(k in low for k in ("laptop", "notebook", "macbook", "vivobook", "ideapad", "loq", "nitro", "legion", "swift", "victus", "tuf"))
+    if is_laptop:
+        use_case = (
+            "Gaming" if any(k in low for k in ("gam", "fps", "esport"))
+            else ("Coding / CS Student" if any(k in low for k in ("cod", "program", "cs ", "student", "developer"))
+            else ("Video Editing & Creative" if any(k in low for k in ("edit", "render", "creative", "video"))
+            else (category or "General Productivity")))
+        )
+        laps = ldb.recommend_laptops(budget_php=budget or 45000, use_case=use_case)
+        rag_tips = rag.query_rag(user_text, n_results=2)
+        intro = (
+            f"Here are the top verified laptops for **{use_case}** within your "
+            f"**₱{(budget or 45000):,}** budget in the Philippines:\n\n{rag_tips}{note}"
+        )
+        return {"content": intro, "build": laps, "can_retry": True}
+
+    # 4. Contextual budget & peripheral recall
     wants_periph = any(k in low for k in ("monitor", "peripheral", "keyboard", "mouse", "headset", "full set", "complete set"))
     if budget is None and (wants_periph or is_followup) and not any(k in low for k in ("phone", "laptop", "tablet")):
         for m in reversed(messages[:-1]):
@@ -253,6 +299,7 @@ def _local_smart_fallback(messages: list[dict], category: str | None = None, rea
                     budget = prev_b
                     break
 
+    # 5. Deterministic Desktop PC Build
     wants_pc = any(k in low for k in ("pc", "build", "desktop", "rig", "system unit"))
     not_pc = any(k in low for k in ("laptop", "phone", "smartphone", "tablet", "ipad", "fps", "valo", "genshin", "codm", "mlbb", " vs ", "compare"))
     if (wants_pc or (budget and not not_pc)) and not not_pc:
@@ -275,6 +322,7 @@ def _local_smart_fallback(messages: list[dict], category: str | None = None, rea
         rag_tips = rag.query_rag(user_text, n_results=2)
         return {"content": f"{build['intro']}\n\n**Key Hardware Notes:**\n{rag_tips}{note}", "build": build, "can_retry": True}
 
+    # 6. Internal CPU/GPU/PSU compatibility check
     is_internal_compat = any(k in low for k in ("bottleneck", "compatib", "psu", "watt")) or (
         "upgrade" in low and any(k in low for k in ("cpu", "gpu", "ram", "mobo", "motherboard", "ryzen", "intel", "rtx", "rx ", "pc"))
     )
@@ -289,6 +337,7 @@ def _local_smart_fallback(messages: list[dict], category: str | None = None, rea
             rag_tips = rag.query_rag(user_text, n_results=2)
             return {"content": f"**Compatibility & Upgrade Check:**\n{compat_out}\n\n**Hardware Guidelines:**\n{rag_tips}{note}", "can_retry": True}
 
+    # 7. General gadgets, monitors, and web search
     tavily_key = _get_secret("TAVILY_API_KEY")
     web_hits, web_srcs = rag.live_web_search_with_sources(f"{user_text} Philippines price specs", tavily_api_key=tavily_key)
     rag_tips = rag.query_rag(user_text, n_results=2)
@@ -297,7 +346,6 @@ def _local_smart_fallback(messages: list[dict], category: str | None = None, rea
         "sources": _finalize_sources(web_srcs, web_hits),
         "can_retry": True,
     }
-
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def _fetch_free_gemini_models(api_key: str) -> list[str]:

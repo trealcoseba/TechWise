@@ -55,7 +55,7 @@ code, .tw-mono {{ font-family: 'Geist Mono', monospace !important; }}
           mask-image: radial-gradient(ellipse 70% 55% at 50% 0%, #000 15%, transparent 80%);
 }}
 
-/* hide Streamlit chrome */
+/* hide Streamlit chrome & hidden elements */
 #MainMenu, footer, [data-testid="stDecoration"] {{ display: none !important; }}
 [data-testid="stHeader"] {{ background: transparent; }}
 .block-container {{ padding-top: 2.2rem; max-width: 1200px; }}
@@ -141,6 +141,14 @@ iframe[height="1"] {{ display: none !important; }}
   margin-top: 8px !important;
 }}
 
+/* markdown tables from the model */
+[data-testid="stChatMessageContent"] table {{
+  width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px;
+  background: var(--tw-surface); border: 1px solid var(--tw-line); border-radius: 16px; overflow: hidden;
+}}
+[data-testid="stChatMessageContent"] th {{ color: var(--tw-faint); font-weight: 500; font-size: 12px; text-align: left; padding: 12px 14px; border: 0; }}
+[data-testid="stChatMessageContent"] td {{ padding: 10px 14px; border: 0; border-top: 1px solid rgba(255,255,255,.06); color: #C9C9CF; }}
+
 /* ---------- reusable HTML pieces ---------- */
 .tw-surf {{
   background: var(--tw-surface); border: 1px solid var(--tw-line); border-radius: 18px;
@@ -182,7 +190,7 @@ iframe[height="1"] {{ display: none !important; }}
 .tw-decoder p {{ font-size:13px; line-height:1.55; color:#C9C9CF; margin:0; }}
 .tw-note {{ padding:14px; font-size:12px; line-height:1.6; color:var(--tw-muted); }}
 .tw-note b {{ color: var(--tw-text); font-size:13px; }}
-/* closing call-to-action card (st.container(key="tw_cta")) */
+
 .st-key-tw_cta {{
   margin-top: 40px; padding: 64px 32px 56px; border-radius: 28px; gap: 20px;
   background: var(--tw-surface); border: 1px solid rgba(255,255,255,.1);
@@ -196,13 +204,13 @@ iframe[height="1"] {{ display: none !important; }}
 .tw-empty h2 {{ font-size:30px !important; font-weight:600 !important; line-height:1.2 !important; margin:0 !important; padding:0 !important; }}
 .tw-budget {{ font-size:28px; font-weight:600; letter-spacing:-0.03em; color:var(--tw-accent); font-variant-numeric: tabular-nums; text-shadow:0 0 24px var(--tw-glow); }}
 
-/* pills / segmented control (Streamlit >= 1.40) */
+/* pills / segmented control */
 [data-testid="stButtonGroup"] button {{ border-radius: 999px !important; }}
 [data-testid="stButtonGroup"] button[aria-checked="true"], [data-testid="stButtonGroup"] button[kind$="Active"] {{
   background: rgba({RGB},0.12) !important; border-color: rgba({RGB},0.6) !important; color: var(--tw-accent) !important;
 }}
-[data-testid="stSlider"] [role="slider"] {{ box-shadow: 0 0 14px var(--tw-glow); }}
 [data-testid="stSlider"] {{ padding-top: 8px; }}
+[data-testid="stSlider"] [role="slider"] {{ box-shadow: 0 0 14px var(--tw-glow); }}
 [data-testid="stSliderThumbValue"] {{
   font-size: 18px !important;
   font-weight: 700 !important;
@@ -265,6 +273,75 @@ iframe[height="1"] {{ display: none !important; }}
 }}
 .st-key-dlg_ms button::before {{
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 21'%3E%3Crect x='1' y='1' width='9' height='9' fill='%23F25022'/%3E%3Crect x='11' y='1' width='9' height='9' fill='%237FBA00'/%3E%3Crect x='1' y='11' width='9' height='9' fill='%2300A4EF'/%3E%3Crect x='11' y='11' width='9' height='9' fill='%23FFB900'/%3E%3C/svg%3E");
+}}
+
+/* ---------- laptop comparison cards ---------- */
+.tw-lap-card {{
+  background: var(--tw-surface);
+  border: 1px solid var(--tw-line);
+  border-radius: 18px;
+  padding: 20px 22px;
+  margin-bottom: 14px;
+  transition: border-color .2s;
+}}
+.tw-lap-card:hover {{
+  border-color: rgba(255, 255, 255, .22);
+}}
+.tw-lap-head {{
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}}
+.tw-lap-title {{
+  font-size: 17px;
+  font-weight: 600;
+  color: #EDEDEF;
+}}
+.tw-lap-price {{
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--tw-accent);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 16px var(--tw-glow);
+}}
+.tw-badge-ram {{
+  font-family: 'Geist Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(184, 242, 90, 0.12);
+  color: var(--tw-accent);
+  border: 1px solid rgba(184, 242, 90, 0.35);
+}}
+.tw-badge-soldered {{
+  font-family: 'Geist Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #A1A1AA;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}}
+.tw-lap-grid {{
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px 16px;
+  font-size: 13px;
+  color: #C9C9CF;
+  margin: 10px 0 14px;
+}}
+.tw-lap-grid span b,
+.tw-lap-grid div b {{
+  color: #8B8B94;
+  font-family: 'Geist Mono', monospace;
+  font-size: 11px;
+  display: block;
+  text-transform: uppercase;
 }}
 
 @media (max-width: 860px) {{ .tw-hero h1 {{ font-size: 46px !important; }} }}

@@ -218,6 +218,53 @@ def render_sources(sources: list[dict]) -> None:
 <span style="font-size:11px;color:#8B8B94">Green = live in-stock PH price · direct product &amp; web links</span>
 </div>{"".join(src_rows)}</div>""")
 
+def render_laptop_cards(data: dict) -> None:
+    laptops = data.get("laptops", [])
+    if not laptops:
+        return
+    for lap in laptops:
+        upgradable_badge = (
+            f'<span class="tw-badge-ram">{html_lib.escape(lap["ram_upgradable"])}</span>'
+            if "Upgradable" in lap["ram_upgradable"] else
+            f'<span class="tw-badge-soldered">{html_lib.escape(lap["ram_upgradable"])}</span>'
+        )
+        srcs = lap.get("sources", {})
+        pills = (
+            f'<a href="{srcs.get("datablitz", "#")}" target="_blank" rel="noopener noreferrer" '
+            f'style="font-size:11px;color:#C9C9CF;text-decoration:none;background:#1E1E23;'
+            f'border:1px solid rgba(255,255,255,.14);padding:4px 9px;border-radius:6px">DataBlitz ↗</a>'
+            f'<a href="{srcs.get("villman", "#")}" target="_blank" rel="noopener noreferrer" '
+            f'style="font-size:11px;color:{ui.ACCENT};text-decoration:none;background:#1E1E23;'
+            f'border:1px solid rgba(255,255,255,.14);padding:4px 9px;border-radius:6px">VillMan ↗</a>'
+            f'<a href="{srcs.get("dynaquest", "#")}" target="_blank" rel="noopener noreferrer" '
+            f'style="font-size:11px;color:#C9C9CF;text-decoration:none;background:#1E1E23;'
+            f'border:1px solid rgba(255,255,255,.14);padding:4px 9px;border-radius:6px">DynaQuest ↗</a>'
+        )
+        pros = " · ".join(lap.get("pros", []))
+        html(f"""
+<div class="tw-lap-card">
+<div class="tw-lap-head">
+<div><span class="tw-mono" style="font-size:11px;color:#8B8B94">{lap["brand"]} · {lap["category"]}</span>
+<div class="tw-lap-title">{html_lib.escape(lap["name"])}</div></div>
+<div class="tw-lap-price">₱{lap["price_php"]:,}</div>
+</div>
+<div class="tw-lap-grid">
+<div><b>Processor</b>{lap["cpu"]}</div>
+<div><b>Graphics</b>{lap["gpu"]}</div>
+<div><b>Memory</b>{lap["ram"]} {upgradable_badge}</div>
+<div><b>Storage</b>{lap["storage"]}</div>
+<div><b>Display</b>{lap["display"]}</div>
+<div><b>Portability</b>{lap["weight_kg"]}kg · {lap["battery_hrs"]}</div>
+</div>
+<div style="font-size:13px;color:#A1A1AA;margin-bottom:12px">
+<b style="color:#EDEDEF">Best for:</b> {html_lib.escape(lap["best_for"])}<br>
+<b style="color:#EDEDEF">Highlights:</b> {html_lib.escape(pros)}
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06)">
+<span style="font-size:12px;color:#8B8B94">Check stock &amp; promos:</span>
+<div style="display:flex;gap:6px">{pills}</div>
+</div>
+</div>""")
 
 def render_build(build: dict, key_prefix: str = "b", allow_share: bool = True) -> None:
     accent_rgb = ui.RGB
@@ -590,7 +637,9 @@ def chat() -> None:
                 with st.chat_message(m["role"], avatar=None if m["role"] == "user" else ":material/memory:"):
                     st.markdown(m["content"])
                     if b := m.get("build"):
-                        if "_sources_only" in b:
+                        if "laptops" in b:
+                            render_laptop_cards(b)
+                        elif "_sources_only" in b:
                             render_sources(b["_sources_only"])
                         else:
                             render_build(b, key_prefix=f"m_{idx}")
