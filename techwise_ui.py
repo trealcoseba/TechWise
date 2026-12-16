@@ -339,9 +339,16 @@ iframe[height="1"] {{ display: none !important; }}
 }}
 
 /* ---------- logged-in account pill & profile card ---------- */
+[data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] style) {{
+  display: none !important;
+}}
+[class*="st-key-"][class*="_acct"] [data-testid="stVerticalBlock"] {{
+  gap: 0 !important;
+}}
 [class*="st-key-"][class*="_acct"] button {{
   border-radius: 999px !important;
-  padding: 6px 14px !important;
+  min-height: 40px !important;
+  padding: 0 14px !important;
 }}
 .tw-prof-card {{
   display: flex;
