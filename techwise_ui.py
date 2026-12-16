@@ -282,73 +282,60 @@ iframe[height="1"] {{ display: none !important; }}
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 21'%3E%3Crect x='1' y='1' width='9' height='9' fill='%23F25022'/%3E%3Crect x='11' y='1' width='9' height='9' fill='%237FBA00'/%3E%3Crect x='1' y='11' width='9' height='9' fill='%2300A4EF'/%3E%3Crect x='11' y='11' width='9' height='9' fill='%23FFB900'/%3E%3C/svg%3E");
 }}
 
-/* ---------- laptop comparison cards ---------- */
-.tw-lap-card {{
-  background: var(--tw-surface);
-  border: 1px solid var(--tw-line);
-  border-radius: 18px;
-  padding: 20px 22px;
-  margin-bottom: 14px;
-  transition: border-color .2s;
+/* ---------- premium AI thinking card & shimmer ---------- */
+@keyframes tw-shimmer {{
+  0% {{ background-position: -600px 0; }}
+  100% {{ background-position: 600px 0; }}
 }}
-.tw-lap-card:hover {{
-  border-color: rgba(255, 255, 255, .22);
+@keyframes tw-spin-slow {{
+  0% {{ transform: rotate(0deg); }}
+  100% {{ transform: rotate(360deg); }}
 }}
-.tw-lap-head {{
+.tw-thinking-card {{
+  background: #121216;
+  border: 1px solid rgba(184, 242, 90, 0.22);
+  border-radius: 16px;
+  padding: 16px 20px;
+  margin: 6px 0;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, .05);
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 680px;
+}}
+.tw-thinking-title {{
+  display: flex;
+  align-items: center;
   gap: 10px;
-  margin-bottom: 12px;
-}}
-.tw-lap-title {{
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 500;
   color: #EDEDEF;
+  letter-spacing: -0.01em;
 }}
-.tw-lap-price {{
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--tw-accent);
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 16px var(--tw-glow);
+.tw-thinking-spark {{
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  flex-shrink: 0;
+  fill: var(--tw-accent);
+  filter: drop-shadow(0 0 8px var(--tw-glow));
+  animation: tw-spin-slow 8s linear infinite;
 }}
-.tw-badge-ram {{
-  font-family: 'Geist Mono', monospace;
-  font-size: 11px;
-  font-weight: 500;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: rgba(184, 242, 90, 0.12);
-  color: var(--tw-accent);
-  border: 1px solid rgba(184, 242, 90, 0.35);
+.tw-thinking-bar {{
+  height: 3px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  overflow: hidden;
+  position: relative;
 }}
-.tw-badge-soldered {{
-  font-family: 'Geist Mono', monospace;
-  font-size: 11px;
-  font-weight: 500;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #A1A1AA;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}}
-.tw-lap-grid {{
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 8px 16px;
-  font-size: 13px;
-  color: #C9C9CF;
-  margin: 10px 0 14px;
-}}
-.tw-lap-grid span b,
-.tw-lap-grid div b {{
-  color: #8B8B94;
-  font-family: 'Geist Mono', monospace;
-  font-size: 11px;
-  display: block;
-  text-transform: uppercase;
+.tw-thinking-bar::after {{
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(184, 242, 90, 0.2), var(--tw-accent), #67E8F9, var(--tw-accent), rgba(184, 242, 90, 0.2), transparent);
+  background-size: 500px 100%;
+  animation: tw-shimmer 1.5s infinite linear;
 }}
 
 @media (max-width: 860px) {{ .tw-hero h1 {{ font-size: 46px !important; }} }}

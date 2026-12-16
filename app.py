@@ -700,7 +700,9 @@ def chat() -> None:
                     history.append({"role": m["role"], "content": txt})
 
                 with st.chat_message("assistant", avatar=None):
-                    html("""
+                    slot = st.empty()
+                    with slot.container():
+                        html("""
 <div class="tw-thinking-card">
   <div class="tw-thinking-title">
     <svg class="tw-thinking-spark" width="18" height="18" viewBox="0 0 24 24" style="width:18px;height:18px;min-width:18px;"><path d="M12 0L14.59 9.41L24 12L14.59 14.59L12 24L9.41 14.59L0 12L9.41 9.41L12 0Z"/></svg>
@@ -708,13 +710,14 @@ def chat() -> None:
   </div>
   <div class="tw-thinking-bar"></div>
 </div>""")
-                    user_ctx = db.get_user_context_summary(_active_uid(), exclude_conv_id=ss.chat_id)
-                    reply = get_techwise_reply(
-                        history,
-                        beginner_mode=ss.get("beginner", True),
-                        category=ss.get("category"),
-                        user_context=user_ctx,
-                    )
+                        user_ctx = db.get_user_context_summary(_active_uid(), exclude_conv_id=ss.chat_id)
+                        reply = get_techwise_reply(
+                            history,
+                            beginner_mode=ss.get("beginner", True),
+                            category=ss.get("category"),
+                            user_context=user_ctx,
+                        )
+                    slot.empty()
 
                 build_payload = reply.get("build") or ({"_sources_only": reply["sources"]} if reply.get("sources") else None)
                 db.add_message(
