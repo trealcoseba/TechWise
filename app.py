@@ -205,7 +205,7 @@ def render_sources(sources: list[dict]) -> None:
 </div>{"".join(src_rows)}</div>""")
 
 
-def render_build(build: dict) -> None:
+def render_build(build: dict, key_prefix: str = "b", allow_share: bool = True) -> None:
     accent_rgb = ui.RGB
     total = sum(p[3] for p in build["parts"])
 
@@ -249,9 +249,32 @@ def render_build(build: dict) -> None:
 
     render_sources(build.get("sources", []))
 
+    total = sum(p[3] for p in build["parts"])
+    lines = [f"TechWise Build — {build.get('title', 'Custom PC')}", "-" * 40]
+    lines += [f"- {k}: {p} (~₱{c:,})" for k, p, _, c in build["parts"]]
+    lines += ["-" * 40, f"Estimated Total: ₱{total:,}", "Built at https://techwise.streamlit.app"]
+    shopping_txt = "\n".join(lines)
+
+    st.write("")
+    c_copy, c_share = st.columns(2)
+    with c_copy, st.popover("📋 Copy shopping list", use_container_width=True):
+        st.caption("Show or send this exact list to PC store staff:")
+        st.code(shopping_txt, language=None)
+        st.caption("Tip: Ask for official receipts & warranty, and avoid swapping the PSU for a generic unbranded one.")
+
+    if allow_share:
+        if c_share.button("🔗 Share this build", use_container_width=True, key=f"share_{key_prefix}"):
+            bid = db.save_shared_build(build)
+            ss[f"share_url_{key_prefix}"] = f"https://techwise.streamlit.app/?build={bid}"
+
+    if share_url := ss.get(f"share_url_{key_prefix}"):
+        st.caption("Shareable link (copy & send to friends):")
+        st.code(share_url, language=None)
+
     has_periph = any(p[0] in ("MON", "GEAR") for p in build["parts"])
-    st.write("Want me to adjust any component or tweak the budget?" if has_periph
-             else "Want me to add a monitor and peripherals, or tweak the budget?")
+    if allow_share:
+        st.write("Want me to adjust any component or tweak the budget?" if has_periph
+                 else "Want me to add a monitor and peripherals, or tweak the budget?")
 
 @st.dialog(" ", width="small")
 def auth_dialog(default_mode: str = "login") -> None:
@@ -551,7 +574,7 @@ def chat() -> None:
                         if "_sources_only" in b:
                             render_sources(b["_sources_only"])
                         else:
-                            render_build(b)
+                            render_build(b, key_prefix=f"m_{idx}")
                     is_retryable = (
                         m.get("error")
                         or m.get("can_retry")
@@ -560,13 +583,21 @@ def chat() -> None:
                     )
                     if is_retryable and idx == len(ss.messages) - 1 and len(ss.messages) >= 2:
                         st.button("↻ Retry", help="Re-run this prompt with Cloud AI", key=f"retry_{idx}", on_click=_retry_last)
+                    elif m["role"] == "assistant" and not is_retryable and hasattr(st, "feedback"):
+                        fb_key = f"fb_{ss.chat_id}_{idx}"
+                        fb = st.feedback("thumbs", key=fb_key)
+                        if fb is not None and ss.get(f"_saved_{fb_key}") != fb:
+                            prev_q = ss.messages[idx - 1]["content"] if idx > 0 else ""
+                            db.save_feedback(_active_uid(), ss.chat_id, idx, int(fb), prev_q)
+                            ss[f"_saved_{fb_key}"] = fb
+                            st.toast("Thanks for your feedback!", icon="✅")
 
             prompt = ss.pop("pending_prompt", None)
             if prompt:
                 is_retry = ss.pop("retrying", False)
                 if not ss.chat_id:
                     initial_title = ss.category or (prompt[:36] + ("…" if len(prompt) > 36 else ""))
-                    ss.chat_id = db.create_conversation(initial_title, ss.category, user_id= _active_uid())
+                    ss.chat_id = db.create_conversation(initial_title, ss.category, user_id=_active_uid())
                     st.query_params["chat"] = ss.chat_id
                 db.add_message(ss.chat_id, "user", prompt)
 
@@ -625,23 +656,29 @@ def chat() -> None:
             st.rerun()
     st.caption("TechWise can make mistakes. Verify prices, availability and specs with official sources.")
 
+def shared_build_view(build: dict) -> None:
+    nav_l, nav_r = st.columns([4, 1.4], vertical_alignment="center")
+    with nav_l:
+        html(ui.logo())
+    with nav_r:
+        if st.button("Build my own →", type="primary", use_container_width=True):
+            st.query_params.pop("build", None)
+            go_chat()
+            st.rerun()
+    st.divider()
+    st.markdown(f"### {html_lib.escape(build.get('title', 'Shared PC Build'))}")
+    st.markdown(build.get("intro", ""))
+    render_build(build, key_prefix="shared", allow_share=False)
 
 # router
 page_slot = st.empty()
-if ss.page == "landing":
+shared_bid = st.query_params.get("build")
+if shared_bid and re.match(r"^[a-f0-9]{8}$", str(shared_bid)) and (shared_b := db.get_shared_build(str(shared_bid))):
+    with page_slot.container():
+        shared_build_view(shared_b)
+elif ss.page == "landing":
     with page_slot.container():
         landing()
 else:
     page_slot.empty()
     chat()
-
-if st.context.cookies.get("tw_uid") != ss.user_id:
-    cookie_html = (
-        f"<script>try{{window.parent.document.cookie='tw_uid={ss.user_id};"
-        "path=/;max-age=2592000;SameSite=Lax';}}catch(e){{}}</script>"
-    )
-    if hasattr(st, "iframe"):
-        st.iframe(cookie_html, width=1, height=1)
-    else:
-        import streamlit.components.v1 as components
-        components.html(cookie_html, height=0)

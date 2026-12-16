@@ -10,6 +10,7 @@ import sqlite3
 import uuid
 import requests
 import streamlit as st
+import hashlib
 
 DB_PATH = "techwise_chats.db"
 
@@ -80,6 +81,20 @@ def _init_sqlite() -> None:
                 is_error INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS shared_builds (
+                id TEXT PRIMARY KEY,
+                build_json TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS feedback (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id TEXT,
+                conversation_id TEXT,
+                message_index INTEGER,
+                rating INTEGER NOT NULL,
+                prompt_preview TEXT,
+                created_at TEXT NOT NULL
             );
         """)
         cols = [r["name"] for r in conn.execute("PRAGMA table_info(conversations)").fetchall()]
@@ -394,3 +409,80 @@ def get_user_context_summary(user_id: str, exclude_conv_id: str | None = None, l
                 last_user = m["content"][:80]
         notes.append(f"- Past chat '{c['title']}': {last_user}{build_info}")
     return "\n".join(notes)
+
+# --------------------------------------------------------------------------- Shared Builds & Feedback
+def save_shared_build(build: dict) -> str:
+    """Stores a build snapshot for public sharing without exposing private chats."""
+    sig = json.dumps({"title": build.get("title"), "parts": build.get("parts")}, sort_keys=True)
+    build_id = hashlib.sha256(sig.encode()).hexdigest()[:8]
+    now = _now()
+
+    if creds := _sb_creds():
+        url, key = creds
+        requests.post(
+            f"{url}/rest/v1/shared_builds?on_conflict=id",
+            headers=_sb_headers(key, {"Prefer": "resolution=merge-duplicates,return=minimal"}),
+            json={"id": build_id, "build_json": build, "created_at": now},
+            timeout=10,
+        )
+        return build_id
+
+    _init_sqlite()
+    with closing(_connect()) as conn, conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO shared_builds (id, build_json, created_at) VALUES (?, ?, ?)",
+            (build_id, json.dumps(build, ensure_ascii=False), now),
+        )
+    return build_id
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def get_shared_build(build_id: str) -> dict | None:
+    if creds := _sb_creds():
+        url, key = creds
+        try:
+            r = requests.get(
+                f"{url}/rest/v1/shared_builds?id=eq.{build_id}&select=build_json",
+                headers=_sb_headers(key),
+                timeout=10,
+            )
+            rows = r.json() if r.ok else []
+            return _parse_build(rows[0].get("build_json")) if rows else None
+        except Exception:
+            return None
+
+    _init_sqlite()
+    with closing(_connect()) as conn, conn:
+        row = conn.execute("SELECT build_json FROM shared_builds WHERE id = ?", (build_id,)).fetchone()
+    return _parse_build(row["build_json"]) if row else None
+
+
+def save_feedback(user_id: str, conv_id: str | None, msg_idx: int, rating: int, prompt_preview: str = "") -> None:
+    now = _now()
+    if creds := _sb_creds():
+        url, key = creds
+        try:
+            requests.post(
+                f"{url}/rest/v1/feedback",
+                headers=_sb_headers(key, {"Prefer": "return=minimal"}),
+                json={
+                    "user_id": user_id,
+                    "conversation_id": conv_id,
+                    "message_index": msg_idx,
+                    "rating": rating,
+                    "prompt_preview": prompt_preview[:140],
+                    "created_at": now,
+                },
+                timeout=5,
+            )
+        except Exception:
+            pass
+        return
+
+    _init_sqlite()
+    with closing(_connect()) as conn, conn:
+        conn.execute(
+            """INSERT INTO feedback (user_id, conversation_id, message_index, rating, prompt_preview, created_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (user_id, conv_id, msg_idx, rating, prompt_preview[:140], now),
+        )
