@@ -55,13 +55,17 @@ code, .tw-mono {{ font-family: 'Geist Mono', monospace !important; }}
           mask-image: radial-gradient(ellipse 70% 55% at 50% 0%, #000 15%, transparent 80%);
 }}
 
-/* hide Streamlit chrome & hidden elements */
+/* hide Streamlit chrome & invisible containers */
 #MainMenu, footer, [data-testid="stDecoration"] {{ display: none !important; }}
-[data-testid="stHeader"] {{ background: transparent; }}
+[data-testid="stHeader"] {{ background: transparent; pointer-events: none !important; }}
+[data-testid="stHeader"] button,
+[data-testid="stHeader"] a,
+[data-testid="stToolbar"] {{ pointer-events: auto !important; }}
 .block-container {{ padding-top: 2.2rem; max-width: 1200px; }}
 .stElementContainer:has([data-testid="stIFrame"]),
 [data-testid="stIFrame"],
-iframe[height="1"] {{ display: none !important; }}
+iframe[height="1"],
+[data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] style) {{ display: none !important; }}
 
 /* ---------- sidebar ---------- */
 [data-testid="stSidebar"] {{ background: var(--tw-panel); border-right: 1px solid rgba(255,255,255,.06); }}
@@ -96,7 +100,7 @@ iframe[height="1"] {{ display: none !important; }}
 [data-testid="stBottom"] > div {{ background: var(--tw-bg); }}
 
 /* ---------- chat messages ---------- */
-[data-testid="stChatMessage"] {{ background: transparent; padding: 8px 0; gap: 0; align-items: flex-start; }}
+[data-testid="stChatMessage"] {{ background: transparent; padding: 8px 0; gap: 0 !important; padding-left: 0 !important; align-items: flex-start; }}
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {{
   flex-direction: row !important;
   justify-content: flex-end !important;
@@ -118,10 +122,6 @@ iframe[height="1"] {{ display: none !important; }}
 [data-testid*="stChatMessageAvatar"],
 [data-testid="stChatMessage"] > div:first-child {{
   display: none !important;
-}}
-[data-testid="stChatMessage"] {{
-  gap: 0 !important;
-  padding-left: 0 !important;
 }}
 [data-testid="stChatMessageContent"] p {{ font-size: 15px; line-height: 1.6; color: #D4D4D8; }}
 [data-testid="stChatMessage"]:not(:has([data-testid="stChatMessageAvatarUser"])) [data-testid="stChatMessageContent"] {{
@@ -171,7 +171,7 @@ iframe[height="1"] {{ display: none !important; }}
 .tw-pill b {{ font-family:'Geist Mono',monospace; font-weight:500; font-size:11px; color:#09090B; background:var(--tw-accent); padding:3px 8px; border-radius:999px; }}
 .tw-hero {{ text-align:center; display:flex; flex-direction:column; align-items:center; gap:22px; padding: 40px 0 8px; position: relative; }}
 .tw-hero::before {{ content:""; position:absolute; left:50%; top:-200px; width:900px; height:480px; margin-left:-450px;
-  background: radial-gradient(closest-side, var(--tw-glow), transparent); z-index:-1; }}
+  background: radial-gradient(closest-side, var(--tw-glow), transparent); z-index:-1; pointer-events:none; }}
 .tw-hero h1 {{ font-size: 80px !important; line-height: 1 !important; font-weight: 600 !important; letter-spacing: -0.05em !important; margin: 0 !important; padding: 0 !important; }}
 .tw-dots {{ font-family:'Doto','Geist Mono',monospace !important; font-weight:900; letter-spacing:-0.02em; color:var(--tw-accent); text-shadow:0 0 36px var(--tw-glow); }}
 .tw-sub {{ font-size:19px; line-height:1.6; color:var(--tw-muted); max-width:600px; margin:0; }}
@@ -211,7 +211,7 @@ iframe[height="1"] {{ display: none !important; }}
 .tw-empty h2 {{ font-size:30px !important; font-weight:600 !important; line-height:1.2 !important; margin:0 !important; padding:0 !important; }}
 .tw-budget {{ font-size:28px; font-weight:600; letter-spacing:-0.03em; color:var(--tw-accent); font-variant-numeric: tabular-nums; text-shadow:0 0 24px var(--tw-glow); }}
 
-/* pills / segmented control */
+/* pills / segmented control & 60fps slider */
 [data-testid="stButtonGroup"] button {{ border-radius: 999px !important; }}
 [data-testid="stButtonGroup"] button[aria-checked="true"], [data-testid="stButtonGroup"] button[kind$="Active"] {{
   background: rgba({RGB},0.12) !important; border-color: rgba({RGB},0.6) !important; color: var(--tw-accent) !important;
@@ -282,6 +282,115 @@ iframe[height="1"] {{ display: none !important; }}
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 21'%3E%3Crect x='1' y='1' width='9' height='9' fill='%23F25022'/%3E%3Crect x='11' y='1' width='9' height='9' fill='%237FBA00'/%3E%3Crect x='1' y='11' width='9' height='9' fill='%2300A4EF'/%3E%3Crect x='11' y='11' width='9' height='9' fill='%23FFB900'/%3E%3C/svg%3E");
 }}
 
+/* ---------- logged-in account pill & profile card ---------- */
+[class*="st-key-"][class*="_acct"] [data-testid="stVerticalBlock"] {{
+  gap: 0 !important;
+}}
+[class*="st-key-"][class*="_acct"] button {{
+  border-radius: 999px !important;
+  min-height: 40px !important;
+  padding: 0 14px !important;
+}}
+.tw-prof-card {{
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 2px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  margin-bottom: 10px;
+}}
+.tw-prof-av {{
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgba(184, 242, 90, .45);
+  flex-shrink: 0;
+}}
+.tw-prof-init {{
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(184, 242, 90, .14);
+  border: 1px solid rgba(184, 242, 90, .4);
+  color: var(--tw-accent);
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}}
+
+/* ---------- laptop comparison cards ---------- */
+.tw-lap-card {{
+  background: var(--tw-surface);
+  border: 1px solid var(--tw-line);
+  border-radius: 18px;
+  padding: 20px 22px;
+  margin-bottom: 14px;
+  transition: border-color .2s;
+}}
+.tw-lap-card:hover {{
+  border-color: rgba(255, 255, 255, .22);
+}}
+.tw-lap-head {{
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}}
+.tw-lap-title {{
+  font-size: 17px;
+  font-weight: 600;
+  color: #EDEDEF;
+}}
+.tw-lap-price {{
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--tw-accent);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 16px var(--tw-glow);
+}}
+.tw-badge-ram {{
+  font-family: 'Geist Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(184, 242, 90, 0.12);
+  color: var(--tw-accent);
+  border: 1px solid rgba(184, 242, 90, 0.35);
+}}
+.tw-badge-soldered {{
+  font-family: 'Geist Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #A1A1AA;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}}
+.tw-lap-grid {{
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px 16px;
+  font-size: 13px;
+  color: #C9C9CF;
+  margin: 10px 0 14px;
+}}
+.tw-lap-grid span b,
+.tw-lap-grid div b {{
+  color: #8B8B94;
+  font-family: 'Geist Mono', monospace;
+  font-size: 11px;
+  display: block;
+  text-transform: uppercase;
+}}
+
 /* ---------- premium AI thinking card & shimmer ---------- */
 @keyframes tw-shimmer {{
   0% {{ background-position: -600px 0; }}
@@ -336,49 +445,6 @@ iframe[height="1"] {{ display: none !important; }}
   background: linear-gradient(90deg, transparent, rgba(184, 242, 90, 0.2), var(--tw-accent), #67E8F9, var(--tw-accent), rgba(184, 242, 90, 0.2), transparent);
   background-size: 500px 100%;
   animation: tw-shimmer 1.5s infinite linear;
-}}
-
-/* ---------- logged-in account pill & profile card ---------- */
-[data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] style) {{
-  display: none !important;
-}}
-[class*="st-key-"][class*="_acct"] [data-testid="stVerticalBlock"] {{
-  gap: 0 !important;
-}}
-[class*="st-key-"][class*="_acct"] button {{
-  border-radius: 999px !important;
-  min-height: 40px !important;
-  padding: 0 14px !important;
-}}
-.tw-prof-card {{
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 2px 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, .08);
-  margin-bottom: 10px;
-}}
-.tw-prof-av {{
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid rgba(184, 242, 90, .45);
-  flex-shrink: 0;
-}}
-.tw-prof-init {{
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: rgba(184, 242, 90, .14);
-  border: 1px solid rgba(184, 242, 90, .4);
-  color: var(--tw-accent);
-  font-weight: 700;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
 }}
 
 @media (max-width: 860px) {{ .tw-hero h1 {{ font-size: 46px !important; }} }}
