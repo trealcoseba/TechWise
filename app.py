@@ -717,7 +717,7 @@ def chat() -> None:
                 is_retry = ss.pop("retrying", False)
                 if not ss.chat_id:
                     initial_title = ss.category or (prompt[:36] + ("…" if len(prompt) > 36 else ""))
-                    ss.chat_id = db.create_conversation(initial_title, ss.category, user_id=ss.user_id)
+                    ss.chat_id = db.create_conversation(initial_title, ss.category, user_id=_active_uid())
                     st.query_params["chat"] = ss.chat_id
                 db.add_message(ss.chat_id, "user", prompt)
 

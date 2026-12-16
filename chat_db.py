@@ -39,11 +39,9 @@ def auth_enabled() -> bool:
 
 
 def _sb_headers(key: str, extra: dict | None = None) -> dict:
-    h = {
-        "apikey": key,
-        "Authorization": f"Bearer {key}",
-        "Content-Type": "application/json",
-    }
+    h = {"apikey": key, "Content-Type": "application/json"}
+    if key.startswith("eyJ"):
+        h["Authorization"] = f"Bearer {key}"
     if extra:
         h.update(extra)
     return h
@@ -196,13 +194,15 @@ def create_conversation(title: str, category: str | None = None, user_id: str = 
     clean_title = title.strip() or "New chat"
     if creds := _sb_creds():
         url, key = creds
-        requests.post(
+        r = requests.post(
             f"{url}/rest/v1/conversations",
             headers=_sb_headers(key, {"Prefer": "return=minimal"}),
             json={"id": conv_id, "user_id": user_id, "title": clean_title,
                   "category": category, "created_at": now, "updated_at": now},
             timeout=10,
         )
+        if not r.ok:
+            print(f"[Supabase create_conversation error {r.status_code}]: {r.text[:200]}")
         _clear_db_cache()
         return conv_id
 
