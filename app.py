@@ -231,11 +231,11 @@ def render_laptop_cards(data: dict) -> None:
         srcs = lap.get("sources", {})
         pills = (
             f'<a href="{srcs.get("datablitz", "#")}" target="_blank" rel="noopener noreferrer" '
-            f'style="font-size:11px;color:#C9C9CF;text-decoration:none;background:#1E1E23;'
-            f'border:1px solid rgba(255,255,255,.14);padding:4px 9px;border-radius:6px">DataBlitz ↗</a>'
-            f'<a href="{srcs.get("villman", "#")}" target="_blank" rel="noopener noreferrer" '
             f'style="font-size:11px;color:{ui.ACCENT};text-decoration:none;background:#1E1E23;'
-            f'border:1px solid rgba(255,255,255,.14);padding:4px 9px;border-radius:6px">VillMan ↗</a>'
+            f'border:1px solid rgba(255,255,255,.14);padding:4px 9px;border-radius:6px">DataBlitz ↗</a>'
+            f'<a href="{srcs.get("pcexpress", "#")}" target="_blank" rel="noopener noreferrer" '
+            f'style="font-size:11px;color:#C9C9CF;text-decoration:none;background:#1E1E23;'
+            f'border:1px solid rgba(255,255,255,.14);padding:4px 9px;border-radius:6px">PC Express ↗</a>'
             f'<a href="{srcs.get("dynaquest", "#")}" target="_blank" rel="noopener noreferrer" '
             f'style="font-size:11px;color:#C9C9CF;text-decoration:none;background:#1E1E23;'
             f'border:1px solid rgba(255,255,255,.14);padding:4px 9px;border-radius:6px">DynaQuest ↗</a>'

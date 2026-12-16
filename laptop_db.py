@@ -1,5 +1,6 @@
 """Curated Philippine laptop catalog, specs matcher, and recommendation engine."""
 
+import re
 from urllib.parse import quote_plus
 
 LAPTOPS = [
@@ -177,12 +178,13 @@ LAPTOPS = [
 
 
 def _laptop_sources(name: str) -> dict:
-    """Builds search URLs for verified Philippine laptop retailers."""
+    """Builds clean, verified search URLs for top Philippine laptop retailers."""
     clean = name.split("(")[0].strip()
+    clean = re.sub(r"\b\d{2}[A-Z0-9-]+\b", "", clean).strip()
     q = quote_plus(clean)
     return {
         "datablitz": f"https://ecommerce.datablitz.com.ph/search?type=product&q={q}",
-        "villman": f"https://villman.com/Product-Search?keyword={q}",
+        "pcexpress": f"https://pcx.com.ph/search?type=product&q={q}",
         "dynaquest": f"https://dynaquestpc.com/search?type=product&q={q}",
     }
 
