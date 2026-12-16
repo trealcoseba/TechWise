@@ -511,6 +511,23 @@ def empty_state() -> None:
                                  f"with a budget of ₱{ss.qs_budget:,}{periph_txt}.")
             st.rerun(scope="app")
 
+    sync_js = """<script>(function(){try{
+      var w=window.parent,d=w.document;
+      if(w._twSliderSync)return;
+      w._twSliderSync=true;
+      var sync=function(){
+        var s=d.querySelector('[data-testid="stSlider"] [role="slider"]');
+        var b=d.querySelector('.tw-budget');
+        if(s&&b){var v=Number(s.getAttribute('aria-valuenow'));if(!isNaN(v))b.textContent='₱'+v.toLocaleString('en-US');}
+      };
+      new MutationObserver(sync).observe(d.body,{subtree:true,attributes:true,attributeFilter:['aria-valuenow']});
+    }catch(e){}})();</script>"""
+    if hasattr(st, "iframe"):
+        st.iframe(sync_js, width=1, height=1)
+    else:
+        import streamlit.components.v1 as components
+        components.html(sync_js, height=0)            
+
 @st.fragment
 def decoder_panel() -> None:
     html('<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
