@@ -480,7 +480,7 @@ def sidebar() -> None:
         html("""<div class="tw-surf tw-note"><b>ⓘ Good to know</b><br>
 Prices are estimates, not guaranteed<br>No purchases are made in chat<br>Recommendations are unsponsored</div>""")
 
-
+@st.fragment
 def empty_state() -> None:
     html(f"""<div class="tw-empty"><span class="tw-logo-mark">{ui.LOGO_SVG.replace('width="16" height="16"', 'width="28" height="28"')}</span>
 <h2>Hi, I’m TechWise.<br><span style="color:#A1A1AA">Let’s find tech that fits your budget.</span></h2></div>""")
@@ -509,9 +509,9 @@ def empty_state() -> None:
             periph_txt = " including a monitor and peripherals" if inc_periph else ""
             ss.pending_prompt = (f"Build me a PC for {use_txt} at {res or '1080p'} "
                                  f"with a budget of ₱{ss.qs_budget:,}{periph_txt}.")
-            st.rerun()
+            st.rerun(scope="app")
 
-
+@st.fragment
 def decoder_panel() -> None:
     html('<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
          f'<b style="font-size:14px">Tech Decoder</b><span style="font-size:12px;color:#8B8B94">{len(DECODER)} terms</span></div>')

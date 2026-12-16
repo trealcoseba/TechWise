@@ -152,6 +152,9 @@ def sign_in(email: str, password: str) -> tuple[bool, dict | str]:
     except Exception as e:
         return False, f"Network error: {e}"
 
+def _clear_db_cache() -> None:
+    list_conversations.clear()
+    get_messages.clear()
 
 def claim_guest_chats(guest_uid: str, auth_uid: str) -> None:
     """Moves any chats created during the current guest session into the signed-in user's account."""
@@ -168,6 +171,7 @@ def claim_guest_chats(guest_uid: str, auth_uid: str) -> None:
     else:
         with closing(_connect()) as conn, conn:
             conn.execute("UPDATE conversations SET user_id = ? WHERE user_id = ?", (auth_uid, guest_uid))
+        _clear_db_cache()
 
 
 # --------------------------------------------------------------------------- CRUD
@@ -184,6 +188,7 @@ def create_conversation(title: str, category: str | None = None, user_id: str = 
                   "category": category, "created_at": now, "updated_at": now},
             timeout=10,
         )
+        _clear_db_cache()
         return conv_id
 
     _init_sqlite()
@@ -192,6 +197,7 @@ def create_conversation(title: str, category: str | None = None, user_id: str = 
             "INSERT INTO conversations (id, user_id, title, category, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
             (conv_id, user_id, clean_title, category, now, now),
         )
+    _clear_db_cache()
     return conv_id
 
 
@@ -205,6 +211,7 @@ def update_conversation_title(conv_id: str, title: str) -> None:
             json={"title": title.strip(), "updated_at": now},
             timeout=10,
         )
+        _clear_db_cache()
         return
 
     with closing(_connect()) as conn, conn:
@@ -212,6 +219,7 @@ def update_conversation_title(conv_id: str, title: str) -> None:
             "UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?",
             (title.strip(), now, conv_id),
         )
+    _clear_db_cache()
 
 
 def add_message(
@@ -237,6 +245,7 @@ def add_message(
             json={"updated_at": now},
             timeout=10,
         )
+        _clear_db_cache()
         return
 
     build_json = json.dumps(build, ensure_ascii=False) if build else None
@@ -247,6 +256,7 @@ def add_message(
             (conv_id, role, content, build_json, int(is_error), now),
         )
         conn.execute("UPDATE conversations SET updated_at = ? WHERE id = ?", (now, conv_id))
+        _clear_db_cache()
 
 
 def pop_last_two_messages(conv_id: str) -> None:
@@ -264,6 +274,7 @@ def pop_last_two_messages(conv_id: str) -> None:
                 headers=_sb_headers(key),
                 timeout=10,
             )
+        _clear_db_cache()
         return
 
     with closing(_connect()) as conn, conn:
@@ -274,8 +285,10 @@ def pop_last_two_messages(conv_id: str) -> None:
                )""",
             (conv_id,),
         )
+    _clear_db_cache()
 
 
+@st.cache_data(ttl=60, show_spinner=False)
 def list_conversations(user_id: str, limit: int = 12) -> list[dict]:
     if creds := _sb_creds():
         url, key = creds
@@ -297,7 +310,7 @@ def list_conversations(user_id: str, limit: int = 12) -> list[dict]:
         ).fetchall()
     return [dict(r) for r in rows]
 
-
+@st.cache_data(ttl=60, show_spinner=False)
 def get_messages(conv_id: str, user_id: str) -> list[dict]:
     if creds := _sb_creds():
         url, key = creds
@@ -357,10 +370,12 @@ def delete_conversation(conv_id: str, user_id: str) -> None:
             headers=_sb_headers(key),
             timeout=10,
         )
+        _clear_db_cache()
         return
 
     with closing(_connect()) as conn, conn:
         conn.execute("DELETE FROM conversations WHERE id = ? AND user_id = ?", (conv_id, user_id))
+    _clear_db_cache()
 
 
 def get_user_context_summary(user_id: str, exclude_conv_id: str | None = None, limit: int = 3) -> str:
