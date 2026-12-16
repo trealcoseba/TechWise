@@ -379,9 +379,9 @@ iframe[height="1"] {{ display: none !important; }}
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, #4285F4, #EA4335, #FBBC05, #34A853, #67E8F9, var(--tw-accent), transparent);
+  background: linear-gradient(90deg, transparent, rgba(184, 242, 90, 0.2), var(--tw-accent), #67E8F9, var(--tw-accent), rgba(184, 242, 90, 0.2), transparent);
   background-size: 600px 100%;
-  animation: tw-shimmer 2s infinite linear;
+  animation: tw-shimmer 1.8s infinite linear;
 }}
 @keyframes spin {{
   0% {{ transform: rotate(0deg); }}

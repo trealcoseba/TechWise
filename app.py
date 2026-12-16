@@ -707,7 +707,7 @@ def chat() -> None:
                     html("""
 <div class="tw-thinking-box">
   <div class="tw-thinking-text">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation: spin 2s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--tw-accent)" stroke-width="2.5" style="animation: spin 2s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
     Thinking… querying PH stores & hardware knowledge base
   </div>
   <div class="tw-thinking-bar"></div>
