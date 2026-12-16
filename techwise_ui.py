@@ -96,7 +96,7 @@ iframe[height="1"] {{ display: none !important; }}
 [data-testid="stBottom"] > div {{ background: var(--tw-bg); }}
 
 /* ---------- chat messages ---------- */
-[data-testid="stChatMessage"] {{ background: transparent; padding: 8px 0; gap: 14px; align-items: flex-start; }}
+[data-testid="stChatMessage"] {{ background: transparent; padding: 8px 0; gap: 0; align-items: flex-start; }}
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {{
   flex-direction: row !important;
   justify-content: flex-end !important;
@@ -115,11 +115,8 @@ iframe[height="1"] {{ display: none !important; }}
   flex: 0 1 auto !important;
   overflow: visible !important;
 }}
-[data-testid="stChatMessageAvatarUser"],
-[data-testid="stChatMessageAvatarAssistant"],
-[data-testid="stChatMessageAvatarContainer"],
-div[data-testid="stChatMessage"] > div:first-child:has([data-testid="stChatMessageAvatarAssistant"]),
-div[data-testid="stChatMessage"] > div:first-child:has(svg) {{
+[data-testid*="stChatMessageAvatar"],
+[data-testid="stChatMessage"] > div:first-child:has(svg) {{
   display: none !important;
 }}
 [data-testid="stChatMessageContent"] p {{ font-size: 15px; line-height: 1.6; color: #D4D4D8; }}
@@ -348,77 +345,6 @@ div[data-testid="stChatMessage"] > div:first-child:has(svg) {{
   font-size: 11px;
   display: block;
   text-transform: uppercase;
-}}
-
-/* ---------- premium AI thinking card ---------- */
-@keyframes tw-shimmer {{
-  0% {{ background-position: -600px 0; }}
-  100% {{ background-position: 600px 0; }}
-}}
-@keyframes tw-spin-slow {{
-  0% {{ transform: rotate(0deg); }}
-  100% {{ transform: rotate(360deg); }}
-}}
-.tw-thinking-card {{
-  background: #121216;
-  border: 1px solid rgba(184, 242, 90, 0.2);
-  border-radius: 16px;
-  padding: 16px 20px;
-  margin: 6px 0;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, .05);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-width: 680px;
-}}
-.tw-thinking-header {{
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}}
-.tw-thinking-title {{
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  font-weight: 500;
-  color: #EDEDEF;
-  letter-spacing: -0.01em;
-}}
-.tw-thinking-spark {{
-  width: 18px;
-  height: 18px;
-  fill: var(--tw-accent);
-  filter: drop-shadow(0 0 8px var(--tw-glow));
-  animation: tw-spin-slow 8s linear infinite;
-}}
-.tw-thinking-tag {{
-  font-family: 'Geist Mono', monospace;
-  font-size: 10px;
-  color: var(--tw-accent);
-  background: rgba(184, 242, 90, 0.08);
-  border: 1px solid rgba(184, 242, 90, 0.25);
-  padding: 2px 8px;
-  border-radius: 999px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}}
-.tw-thinking-bar {{
-  height: 3px;
-  width: 100%;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .05);
-  overflow: hidden;
-  position: relative;
-}}
-.tw-thinking-bar::after {{
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(184, 242, 90, 0.2), var(--tw-accent), #67E8F9, var(--tw-accent), rgba(184, 242, 90, 0.2), transparent);
-  background-size: 500px 100%;
-  animation: tw-shimmer 1.5s infinite linear;
 }}
 
 @media (max-width: 860px) {{ .tw-hero h1 {{ font-size: 46px !important; }} }}
