@@ -705,10 +705,13 @@ def chat() -> None:
                     slot = st.empty()
                 with slot:
                     html("""
-<div class="tw-thinking-box">
-  <div class="tw-thinking-text">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--tw-accent)" stroke-width="2.5" style="animation: spin 2s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
-    Thinking… querying PH stores & hardware knowledge base
+<div class="tw-thinking-card">
+  <div class="tw-thinking-top">
+    <div class="tw-thinking-label">
+      <span class="tw-thinking-dot"></span>
+      <span>TechWise is analyzing specs, compatibility &amp; live PH stores…</span>
+    </div>
+    <span class="tw-thinking-badge">LIVE AGENT RAG</span>
   </div>
   <div class="tw-thinking-bar"></div>
 </div>""")

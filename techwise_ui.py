@@ -344,34 +344,64 @@ iframe[height="1"] {{ display: none !important; }}
   text-transform: uppercase;
 }}
 
-/* ---------- ChatGPT/Claude style thinking shimmer bar ---------- */
+/* ---------- premium thinking card & shimmer bar ---------- */
 @keyframes tw-shimmer {{
-  0% {{ background-position: -400px 0; }}
-  100% {{ background-position: 400px 0; }}
+  0% {{ background-position: -600px 0; }}
+  100% {{ background-position: 600px 0; }}
 }}
-.tw-thinking-box {{
+@keyframes tw-pulse-dot {{
+  0%, 100% {{ opacity: 1; transform: scale(1); box-shadow: 0 0 12px var(--tw-accent); }}
+  50% {{ opacity: 0.35; transform: scale(0.8); box-shadow: 0 0 4px var(--tw-accent); }}
+}}
+.tw-thinking-card {{
   background: var(--tw-surface);
-  border: 1px solid rgba(255, 255, 255, .1);
-  border-radius: 16px;
-  padding: 16px 20px;
-  margin: 8px 0;
+  border: 1px solid rgba(184, 242, 90, 0.22);
+  border-radius: 20px;
+  padding: 20px 24px;
+  margin: 10px 0;
+  box-shadow: 0 0 35px rgba(184, 242, 90, 0.07), inset 0 1px 0 rgba(255, 255, 255, .06);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }}
-.tw-thinking-text {{
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--tw-muted);
+.tw-thinking-top {{
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}}
+.tw-thinking-label {{
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--tw-text);
+  letter-spacing: -0.01em;
+}}
+.tw-thinking-dot {{
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tw-accent);
+  box-shadow: 0 0 12px var(--tw-accent);
+  animation: tw-pulse-dot 1.5s infinite ease-in-out;
+}}
+.tw-thinking-badge {{
+  font-family: 'Geist Mono', monospace;
+  font-size: 11px;
+  color: var(--tw-accent);
+  background: rgba(184, 242, 90, 0.1);
+  border: 1px solid rgba(184, 242, 90, 0.3);
+  padding: 3px 10px;
+  border-radius: 999px;
 }}
 .tw-thinking-bar {{
   height: 4px;
   width: 100%;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .08);
+  background: rgba(255, 255, 255, .06);
   overflow: hidden;
   position: relative;
 }}
@@ -379,13 +409,9 @@ iframe[height="1"] {{ display: none !important; }}
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(184, 242, 90, 0.2), var(--tw-accent), #67E8F9, var(--tw-accent), rgba(184, 242, 90, 0.2), transparent);
+  background: linear-gradient(90deg, transparent, rgba(184, 242, 90, 0.3), var(--tw-accent), #67E8F9, var(--tw-accent), rgba(184, 242, 90, 0.3), transparent);
   background-size: 600px 100%;
-  animation: tw-shimmer 1.8s infinite linear;
-}}
-@keyframes spin {{
-  0% {{ transform: rotate(0deg); }}
-  100% {{ transform: rotate(360deg); }}
+  animation: tw-shimmer 1.6s infinite linear;
 }}
 
 @media (max-width: 860px) {{ .tw-hero h1 {{ font-size: 46px !important; }} }}
