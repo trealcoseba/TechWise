@@ -344,6 +344,50 @@ iframe[height="1"] {{ display: none !important; }}
   text-transform: uppercase;
 }}
 
+/* ---------- ChatGPT/Claude style thinking shimmer bar ---------- */
+@keyframes tw-shimmer {{
+  0% {{ background-position: -400px 0; }}
+  100% {{ background-position: 400px 0; }}
+}}
+.tw-thinking-box {{
+  background: var(--tw-surface);
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 16px;
+  padding: 16px 20px;
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}}
+.tw-thinking-text {{
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--tw-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}}
+.tw-thinking-bar {{
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .08);
+  overflow: hidden;
+  position: relative;
+}}
+.tw-thinking-bar::after {{
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, #4285F4, #EA4335, #FBBC05, #34A853, #67E8F9, var(--tw-accent), transparent);
+  background-size: 600px 100%;
+  animation: tw-shimmer 2s infinite linear;
+}}
+@keyframes spin {{
+  0% {{ transform: rotate(0deg); }}
+  100% {{ transform: rotate(360deg); }}
+}}
+
 @media (max-width: 860px) {{ .tw-hero h1 {{ font-size: 46px !important; }} }}
 </style>
 """

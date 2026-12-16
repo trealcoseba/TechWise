@@ -703,14 +703,22 @@ def chat() -> None:
 
                     user_ctx = db.get_user_context_summary(_active_uid(), exclude_conv_id=ss.chat_id)
                     slot = st.empty()
-                    with slot, st.spinner("Thinking again…" if is_retry else "Thinking…"):
-                        reply = get_techwise_reply(
-                            history,
-                            beginner_mode=ss.get("beginner", True),
-                            category=ss.get("category"),
-                            user_context=user_ctx,
-                        )
-                    slot.empty()
+                with slot:
+                    html("""
+<div class="tw-thinking-box">
+  <div class="tw-thinking-text">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="animation: spin 2s linear infinite"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+    Thinking… querying PH stores & hardware knowledge base
+  </div>
+  <div class="tw-thinking-bar"></div>
+</div>""")
+                    reply = get_techwise_reply(
+                        history,
+                        beginner_mode=ss.get("beginner", True),
+                        category=ss.get("category"),
+                        user_context=user_ctx,
+                    )
+                slot.empty()
 
                 build_payload = reply.get("build") or ({"_sources_only": reply["sources"]} if reply.get("sources") else None)
                 db.add_message(
