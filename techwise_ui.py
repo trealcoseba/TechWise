@@ -116,8 +116,12 @@ iframe[height="1"] {{ display: none !important; }}
   overflow: visible !important;
 }}
 [data-testid*="stChatMessageAvatar"],
-[data-testid="stChatMessage"] > div:first-child:has(svg) {{
+[data-testid="stChatMessage"] > div:first-child {{
   display: none !important;
+}}
+[data-testid="stChatMessage"] {{
+  gap: 0 !important;
+  padding-left: 0 !important;
 }}
 [data-testid="stChatMessageContent"] p {{ font-size: 15px; line-height: 1.6; color: #D4D4D8; }}
 [data-testid="stChatMessage"]:not(:has([data-testid="stChatMessageAvatarUser"])) [data-testid="stChatMessageContent"] {{
