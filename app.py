@@ -488,8 +488,7 @@ def empty_state() -> None:
     with mid, st.container(border=True):
         top_l, top_r = st.columns([1, 1])
         top_l.markdown("**Quick setup**")
-        budget = ss.get("qs_budget", 40000)
-        top_r.markdown(f'<div style="text-align:right" class="tw-budget">₱{budget:,}</div>', unsafe_allow_html=True)
+        top_r.markdown('<div style="text-align:right;font-size:12px;color:#8B8B94">₱20K – ₱150K</div>', unsafe_allow_html=True)
         st.slider("Budget", 20000, 150000, 40000, 5000, key="qs_budget", format="₱%d")
         use = st.pills(
             "Mostly for (pick one or more)",
@@ -509,24 +508,7 @@ def empty_state() -> None:
             periph_txt = " including a monitor and peripherals" if inc_periph else ""
             ss.pending_prompt = (f"Build me a PC for {use_txt} at {res or '1080p'} "
                                  f"with a budget of ₱{ss.qs_budget:,}{periph_txt}.")
-            st.rerun(scope="app")
-
-    sync_js = """<script>(function(){try{
-      var w=window.parent,d=w.document;
-      if(w._twSliderSync)return;
-      w._twSliderSync=true;
-      var sync=function(){
-        var s=d.querySelector('[data-testid="stSlider"] [role="slider"]');
-        var b=d.querySelector('.tw-budget');
-        if(s&&b){var v=Number(s.getAttribute('aria-valuenow'));if(!isNaN(v))b.textContent='₱'+v.toLocaleString('en-US');}
-      };
-      new MutationObserver(sync).observe(d.body,{subtree:true,attributes:true,attributeFilter:['aria-valuenow']});
-    }catch(e){}})();</script>"""
-    if hasattr(st, "iframe"):
-        st.iframe(sync_js, width=1, height=1)
-    else:
-        import streamlit.components.v1 as components
-        components.html(sync_js, height=0)            
+            st.rerun(scope="app")           
 
 @st.fragment
 def decoder_panel() -> None:

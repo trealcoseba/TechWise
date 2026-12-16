@@ -202,6 +202,14 @@ iframe[height="1"] {{ display: none !important; }}
   background: rgba({RGB},0.12) !important; border-color: rgba({RGB},0.6) !important; color: var(--tw-accent) !important;
 }}
 [data-testid="stSlider"] [role="slider"] {{ box-shadow: 0 0 14px var(--tw-glow); }}
+[data-testid="stSlider"] {{ padding-top: 8px; }}
+[data-testid="stSliderThumbValue"] {{
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  color: var(--tw-accent) !important;
+  text-shadow: 0 0 18px var(--tw-glow) !important;
+  font-variant-numeric: tabular-nums !important;
+}}
 
 /* ---------- auth modal & ChatGPT-style pills ---------- */
 [role="dialog"] {{
