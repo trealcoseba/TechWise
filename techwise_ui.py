@@ -116,6 +116,8 @@ iframe[height="1"] {{ display: none !important; }}
   overflow: visible !important;
 }}
 [data-testid="stChatMessageAvatarUser"] {{ display: none !important; }}
+[data-testid="stChatMessageAvatarUser"],
+[data-testid="stChatMessageAvatarAssistant"] {{ display: none !important; }}
 [data-testid="stChatMessageContent"] p {{ font-size: 15px; line-height: 1.6; color: #D4D4D8; }}
 [data-testid="stChatMessage"]:not(:has([data-testid="stChatMessageAvatarUser"])) [data-testid="stChatMessageContent"] {{
   min-width: 0 !important;
