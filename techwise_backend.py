@@ -502,7 +502,7 @@ def _run_gemini(api_key: str, system_text: str, messages: list[dict], tavily_key
 @st.cache_data(ttl=3600, show_spinner=False)
 def _fetch_groq_models(api_key: str) -> list[str]:
     """Fetches and ranks active chat models available on this Groq API key (cached 1 hour)."""
-    client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1", timeout=8.0, max_entries=0)
+    client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1", timeout=8.0, max_retries=0)
     skip_words = ("whisper", "guard", "tts", "orpheus", "playai", "distil", "compound")
     discovered = [
         m.id for m in client.models.list()
@@ -555,7 +555,7 @@ def _parse_text_tool_calls(text: str) -> list[tuple[str, dict]]:
 def _run_groq(api_key: str, system_text: str, messages: list[dict], tavily_key: str | None) -> dict:
     """Runs tool-calling loop using Groq's free tier with automatic model discovery, fallback, and XML tool parsing."""
     t0 = time.perf_counter()
-    client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1", timeout=8.0, max_entries=0)
+    client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1", timeout=8.0, max_retries=0)
     discovered = _fetch_groq_models(api_key)
     cached = st.session_state.get("_groq_model")
     candidates = ([cached] if cached and cached in discovered else []) + [m for m in discovered if m != cached]
