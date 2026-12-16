@@ -338,6 +338,42 @@ iframe[height="1"] {{ display: none !important; }}
   animation: tw-shimmer 1.5s infinite linear;
 }}
 
+/* ---------- logged-in account pill & profile card ---------- */
+[class*="st-key-"][class*="_acct"] button {{
+  border-radius: 999px !important;
+  padding: 6px 14px !important;
+}}
+.tw-prof-card {{
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 2px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  margin-bottom: 10px;
+}}
+.tw-prof-av {{
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgba(184, 242, 90, .45);
+  flex-shrink: 0;
+}}
+.tw-prof-init {{
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(184, 242, 90, .14);
+  border: 1px solid rgba(184, 242, 90, .4);
+  color: var(--tw-accent);
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}}
+
 @media (max-width: 860px) {{ .tw-hero h1 {{ font-size: 46px !important; }} }}
 </style>
 """

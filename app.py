@@ -130,6 +130,25 @@ ss.setdefault("decoder_term", "GPU")
 ss.setdefault("category", None)
 ss.setdefault("slot_idx", 0)
 
+def _user_profile() -> dict:
+    """Extracts logged-in user's name, email, avatar picture, and provider."""
+    if _oidc_user_id():
+        full_name = str(st.user.get("name") or st.user.get("email") or st.user.get("preferred_username") or "User").strip()
+        first_name = str(st.user.get("given_name") or (full_name.split()[0] if full_name.split() else "User")).strip()
+        email = str(st.user.get("email") or st.user.get("preferred_username") or "").strip()
+        pic = str(st.user.get("picture") or "").strip()
+        if not pic.startswith("https://"):
+            pic = ""
+        provider = "Microsoft" if "microsoft" in str(st.user.get("iss", "")).lower() else "Google"
+        return {"logged_in": True, "name": full_name, "first_name": first_name, "email": email, "picture": pic, "provider": provider}
+
+    if ss.get("auth_user_id"):
+        email = str(ss.get("auth_email") or "").strip()
+        handle = email.split("@")[0].replace(".", " ").replace("_", " ").strip()
+        first_name = (handle.split()[0].title() if handle.split() else "User")
+        return {"logged_in": True, "name": handle.title() or email, "first_name": first_name, "email": email, "picture": "", "provider": "Email"}
+
+    return {"logged_in": False, "name": "Guest", "first_name": "", "email": "", "picture": "", "provider": "Guest"}
 
 def _flip_slot() -> None:
     ss.slot_idx = 1 - ss.get("slot_idx", 0)
@@ -417,25 +436,44 @@ def render_auth_controls(prefix: str = "chat") -> None:
     if not db.auth_enabled() and not _oauth_enabled("google") and not _oauth_enabled("microsoft"):
         return
 
-    if _oidc_user_id():
-        label = (st.user.get("given_name") or st.user.get("name") or st.user.get("email") or "Account")[:12]
-        with st.popover(label, icon=":material/account_circle:", use_container_width=True):
-            st.caption(f"Signed in as **{st.user.get('email', '')}**")
-            if st.button("Sign out", icon=":material/logout:", use_container_width=True, key=f"{prefix}_oidc_out"):
-                ss.pop("_claimed_for", None)
-                new_chat()
-                st.logout()
-        return
+    prof = _user_profile()
+    if prof["logged_in"]:
+        initials = "".join(w[0].upper() for w in prof["name"].split()[:2]) or "U"
+        av_html = (
+            f'<img class="tw-prof-av" src="{html_lib.escape(prof["picture"], quote=True)}" alt="avatar">'
+            if prof["picture"] else
+            f'<div class="tw-prof-init">{html_lib.escape(initials)}</div>'
+        )
+        saved_count = len(db.list_conversations(_active_uid(), limit=50))
 
-    if ss.get("auth_user_id"):
-        short_name = ss.get("auth_email", "Account").split("@")[0][:12]
-        with st.popover(short_name, icon=":material/account_circle:", use_container_width=True):
-            st.caption(f"Signed in as **{ss.get('auth_email', '')}**")
-            if st.button("Sign out", icon=":material/logout:", use_container_width=True, key=f"{prefix}_em_out"):
-                ss.pop("auth_user_id", None)
-                ss.pop("auth_email", None)
-                new_chat()
-                st.rerun()
+        with st.container(key=f"{prefix}_acct"):
+            if prof["picture"]:
+                pic_esc = html_lib.escape(prof["picture"], quote=True)
+                st.markdown(
+                    f'<style>.st-key-{prefix}_acct button::before{{content:"";display:inline-block;'
+                    f'width:20px;height:20px;border-radius:50%;background:url("{pic_esc}") center/cover;'
+                    f'margin-right:6px;flex-shrink:0;}}</style>',
+                    unsafe_allow_html=True,
+                )
+            btn_icon = None if prof["picture"] else ":material/account_circle:"
+            with st.popover(prof["first_name"], icon=btn_icon, use_container_width=True):
+                html(f"""
+<div class="tw-prof-card">
+{av_html}
+<div style="min-width:0">
+<div style="font-size:14px;font-weight:600;color:#EDEDEF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{html_lib.escape(prof["name"])}</div>
+<div style="font-size:12px;color:#8B8B94;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{html_lib.escape(prof["email"])}</div>
+<div style="font-size:11px;color:{ui.ACCENT};margin-top:2px">{prof["provider"]} · {saved_count} saved chats</div>
+</div></div>""")
+                if st.button("Sign out", icon=":material/logout:", use_container_width=True, key=f"{prefix}_logout"):
+                    ss.pop("_claimed_for", None)
+                    ss.pop("auth_user_id", None)
+                    ss.pop("auth_email", None)
+                    new_chat()
+                    if _oidc_user_id():
+                        st.logout()
+                    else:
+                        st.rerun()
         return
 
     b1, b2 = st.columns(2)
@@ -584,8 +622,10 @@ Prices are estimates, not guaranteed<br>No purchases are made in chat<br>Recomme
 
 @st.fragment
 def empty_state() -> None:
+    prof = _user_profile()
+    greeting = f"Hi, {html_lib.escape(prof['first_name'])}." if prof["logged_in"] else "Hi, I’m TechWise."
     html(f"""<div class="tw-empty"><span class="tw-logo-mark">{ui.LOGO_SVG.replace('width="16" height="16"', 'width="28" height="28"')}</span>
-<h2>Hi, I’m TechWise.<br><span style="color:#A1A1AA">Let’s find tech that fits your budget.</span></h2></div>""")
+<h2>{greeting}<br><span style="color:#A1A1AA">Let’s find tech that fits your budget.</span></h2></div>""")
     _, mid, _ = st.columns([1, 4, 1])
     with mid, st.container(border=True):
         top_l, top_r = st.columns([1, 1])
@@ -710,7 +750,10 @@ def chat() -> None:
   </div>
   <div class="tw-thinking-bar"></div>
 </div>""")
+                        prof = _user_profile()
                         user_ctx = db.get_user_context_summary(_active_uid(), exclude_conv_id=ss.chat_id)
+                        if prof["logged_in"]:
+                            user_ctx = f"Signed-in user: {prof['first_name']} ({prof['name']})\n{user_ctx}".strip()
                         reply = get_techwise_reply(
                             history,
                             beginner_mode=ss.get("beginner", True),
