@@ -55,13 +55,19 @@ code, .tw-mono {{ font-family: 'Geist Mono', monospace !important; }}
           mask-image: radial-gradient(ellipse 70% 55% at 50% 0%, #000 15%, transparent 80%);
 }}
 
-/* hide Streamlit chrome & invisible containers */
+/* hide Streamlit chrome & pass clicks through transparent top header */
 #MainMenu, footer, [data-testid="stDecoration"] {{ display: none !important; }}
-[data-testid="stHeader"] {{ background: transparent; pointer-events: none !important; }}
+[data-testid="stHeader"],
+[data-testid="stHeader"] > div,
+[data-testid="stToolbar"] {{
+  background: transparent !important;
+  pointer-events: none !important;
+}}
 [data-testid="stHeader"] button,
-[data-testid="stHeader"] a,
-[data-testid="stToolbar"] {{ pointer-events: auto !important; }}
-.block-container {{ padding-top: 2.2rem; max-width: 1200px; }}
+[data-testid="stHeader"] a {{
+  pointer-events: auto !important;
+}}
+.block-container {{ padding-top: 3.5rem; max-width: 1200px; }}
 .stElementContainer:has([data-testid="stIFrame"]),
 [data-testid="stIFrame"],
 iframe[height="1"],
