@@ -115,9 +115,13 @@ iframe[height="1"] {{ display: none !important; }}
   flex: 0 1 auto !important;
   overflow: visible !important;
 }}
-[data-testid="stChatMessageAvatarUser"] {{ display: none !important; }}
 [data-testid="stChatMessageAvatarUser"],
-[data-testid="stChatMessageAvatarAssistant"] {{ display: none !important; }}
+[data-testid="stChatMessageAvatarAssistant"],
+[data-testid="stChatMessageAvatarContainer"],
+div[data-testid="stChatMessage"] > div:first-child:has([data-testid="stChatMessageAvatarAssistant"]),
+div[data-testid="stChatMessage"] > div:first-child:has(svg) {{
+  display: none !important;
+}}
 [data-testid="stChatMessageContent"] p {{ font-size: 15px; line-height: 1.6; color: #D4D4D8; }}
 [data-testid="stChatMessage"]:not(:has([data-testid="stChatMessageAvatarUser"])) [data-testid="stChatMessageContent"] {{
   min-width: 0 !important;
@@ -141,16 +145,6 @@ iframe[height="1"] {{ display: none !important; }}
 }}
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] p + p {{
   margin-top: 8px !important;
-}}
-[data-testid="stChatMessageAvatarAssistant"] {{
-  background: var(--tw-surface-2) !important;
-  border: 1px solid rgba(184, 242, 90, 0.35) !important;
-  border-radius: 11px !important;
-  box-shadow: 0 0 18px var(--tw-glow) !important;
-}}
-[data-testid="stChatMessageAvatarAssistant"] svg {{
-  fill: var(--tw-accent) !important;
-  color: var(--tw-accent) !important;
 }}
 
 /* markdown tables from the model */
