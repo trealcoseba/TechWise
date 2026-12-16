@@ -449,7 +449,7 @@ def sidebar() -> None:
                 ss.pending_prompt = CATEGORY_PROMPTS[name]
                 st.rerun()
 
-        history = db.list_conversations( _active_uid(), limit=10)
+        history = db.list_conversations(_active_uid(), limit=10)
         if history:
             html('<div class="tw-side-label">Recent chats</div>')
             for conv in history:
@@ -473,57 +473,12 @@ def sidebar() -> None:
                         new_chat()
                     st.rerun()
 
-        if db.auth_enabled():
-            html('<div class="tw-side-label">Account</div>')
-            if ss.get("auth_user_id"):
-                st.caption(f"Signed in as **{ss.get('auth_email', 'User')}**")
-                if st.button("Sign out", icon=":material/logout:", use_container_width=True):
-                    ss.pop("auth_user_id", None)
-                    ss.pop("auth_email", None)
-                    new_chat()
-                    st.rerun()
-            else:
-                with st.expander("Sign in to save builds forever"):
-                    tab_in, tab_up = st.tabs(["Sign in", "Sign up"])
-                    with tab_in, st.form("login_form", border=False):
-                        em = st.text_input("Email", key="li_em")
-                        pw = st.text_input("Password", type="password", key="li_pw")
-                        if st.form_submit_button("Sign in", type="primary", use_container_width=True):
-                            ok, res = db.sign_in(em, pw)
-                            if ok:
-                                db.claim_guest_chats(ss.user_id, res["id"])
-                                ss.auth_user_id = res["id"]
-                                ss.auth_email = res["email"]
-                                _flip_slot()
-                                st.rerun()
-                            else:
-                                st.error(res)
-                    with tab_up, st.form("signup_form", border=False):
-                        em = st.text_input("Email", key="su_em")
-                        pw = st.text_input("Password (min 6 chars)", type="password", key="su_pw")
-                        if st.form_submit_button("Create account", type="primary", use_container_width=True):
-                            ok, res = db.sign_up(em, pw)
-                            if ok:
-                                db.claim_guest_chats(ss.user_id, res["id"])
-                                ss.auth_user_id = res["id"]
-                                ss.auth_email = res["email"]
-                                _flip_slot()
-                                st.rerun()
-                            else:
-                                st.info(res)
-
         html('<div class="tw-side-label">Navigate</div>')
         st.button("Home", icon=":material/home:", use_container_width=True,
                   on_click=lambda: (ss.update(page="landing"), st.query_params.pop("chat", None)))
         st.write("")
         html("""<div class="tw-surf tw-note"><b>ⓘ Good to know</b><br>
 Prices are estimates, not guaranteed<br>No purchases are made in chat<br>Recommendations are unsponsored</div>""")
-        if (db.auth_enabled() or _oauth_enabled("google") or _oauth_enabled("microsoft")) and not _oidc_user_id() and not ss.get("auth_user_id"):
-            st.write("")
-            html("""<div class="tw-surf tw-note"><b>Get tailored builds</b><br>
-Log in to save your PC setups and chat history across devices.</div>""")
-            if st.button("Log in", use_container_width=True, key="side_login_btn"):
-                auth_dialog("login")
 
 
 def empty_state() -> None:

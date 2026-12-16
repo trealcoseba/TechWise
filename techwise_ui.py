@@ -59,6 +59,8 @@ code, .tw-mono {{ font-family: 'Geist Mono', monospace !important; }}
 #MainMenu, footer, [data-testid="stDecoration"] {{ display: none !important; }}
 [data-testid="stHeader"] {{ background: transparent; }}
 .block-container {{ padding-top: 2.2rem; max-width: 1200px; }}
+.stElementContainer:has([data-testid="stIFrame"]),
+[data-testid="stIFrame"],
 iframe[height="1"] {{ display: none !important; }}
 
 /* ---------- sidebar ---------- */
