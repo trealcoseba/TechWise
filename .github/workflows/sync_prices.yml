@@ -1,0 +1,27 @@
+name: Sync PH Store Prices
+
+on:
+  schedule:
+    # Runs daily at 2:00 AM Philippine Time (18:00 UTC)
+    - cron: "0 18 * * *"
+  workflow_dispatch: # Allows manual testing via GitHub Actions tab
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install requests
+        run: pip install requests
+
+      - name: Run price sync
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: python sync_prices.py

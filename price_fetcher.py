@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from html import unescape
 import re
+import os
 import time
 from urllib.parse import quote_plus
 import requests
@@ -10,6 +11,60 @@ import requests
 _HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
 _CACHE: dict[str, tuple[float, dict | None]] = {}
 _TTL_SECONDS = 6 * 3600  # Cache live prices for 6 hours
+
+_SB_PRICES: dict[str, dict] = {}
+_SB_LOADED_AT: float = 0.0
+
+
+def laptop_cache_key(name: str) -> str:
+    clean = name.split("(")[0].strip()
+    clean = re.sub(r"\b\d{2}[A-Z0-9-]+\b", "", clean).strip()
+    return f"LAPTOP:{clean}"
+
+
+def _get_sb_price(cache_key: str) -> dict | None:
+    """Checks pre-synced nightly prices from Supabase (1 fast GET cached for 1 hour)."""
+    global _SB_PRICES, _SB_LOADED_AT
+    if os.getenv("SKIP_SUPABASE_PRICE_CACHE") == "1":
+        return None
+
+    now = time.time()
+    if now - _SB_LOADED_AT > 3600:
+        _SB_LOADED_AT = now
+        url = os.getenv("SUPABASE_URL")
+        key = os.getenv("SUPABASE_KEY")
+        if not url or not key:
+            try:
+                import streamlit as st
+                url = str(st.secrets.get("SUPABASE_URL", "")).strip()
+                key = str(st.secrets.get("SUPABASE_KEY", "")).strip()
+            except Exception:
+                pass
+        if url and key:
+            clean_url = re.sub(r"/rest/v1/?$", "", url.rstrip("/"))
+            headers = {"apikey": key}
+            if key.startswith("eyJ"):
+                headers["Authorization"] = f"Bearer {key}"
+            try:
+                r = requests.get(
+                    f"{clean_url}/rest/v1/live_prices?select=cache_key,store,price,url,title,stores_json",
+                    headers=headers,
+                    timeout=5,
+                )
+                if r.ok:
+                    _SB_PRICES = {
+                        row["cache_key"]: {
+                            "store": row["store"],
+                            "price": row["price"],
+                            "url": row["url"],
+                            "title": row["title"],
+                            "stores": row.get("stores_json") or {},
+                        }
+                        for row in r.json()
+                    }
+            except Exception:
+                pass
+    return _SB_PRICES.get(cache_key)
 
 _BAD_WORDS = (
     "cable", "adapter", "bracket", "stand", "mount", "riser", "thermal paste",
@@ -182,6 +237,10 @@ def fetch_live_price(key: str, name: str, baseline: int) -> dict | None:
         _CACHE[cache_key] = (now, None)
         return None
 
+    if sb_hit := _get_sb_price(cache_key):
+        _CACHE[cache_key] = (now, sb_hit)
+        return sb_hit
+
     best = min(hits, key=lambda h: h["price"])
     result = {
         "store": best["store"],
@@ -263,12 +322,15 @@ def fetch_live_laptop_price(name: str, baseline: int) -> dict | None:
     """Queries DataBlitz, PC Express, and DynaQuest in parallel for the exact live laptop price."""
     clean = name.split("(")[0].strip()
     clean = re.sub(r"\b\d{2}[A-Z0-9-]+\b", "", clean).strip()
-    cache_key = f"LAPTOP:{clean}"
+    cache_key = laptop_cache_key(name)
     now = time.time()
     if cache_key in _CACHE:
         ts, cached = _CACHE[cache_key]
         if now - ts < _TTL_SECONDS:
             return cached
+    if sb_hit := _get_sb_price(cache_key):
+        _CACHE[cache_key] = (now, sb_hit)
+        return sb_hit
 
     # Required model tokens (e.g., ["ideapad", "slim"] or ["nitro", "v"])
     tokens = [w for w in clean.lower().split() if w not in ("laptop", "notebook", "oled", "gaming", "pro", "air")][:2]
