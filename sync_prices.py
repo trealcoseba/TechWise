@@ -6,6 +6,7 @@ import os
 import re
 import sys
 import requests
+import mobile_db as mdb
 
 # Force live store lookups instead of reading existing Supabase cache
 os.environ["SKIP_SUPABASE_PRICE_CACHE"] = "1"
@@ -56,8 +57,12 @@ def main() -> None:
             pool.submit(pf.fetch_live_laptop_price, lap["name"], lap["price_php"]): pf.laptop_cache_key(lap["name"])
             for lap in ldb.LAPTOPS
         }
+        mob_futs = {
+            pool.submit(pf.fetch_live_mobile_price, d["name"], d["price_php"]): pf.mobile_cache_key(d["name"])
+            for d in mdb.DEVICES
+        }
 
-        for fut, ckey in {**pc_futs, **lap_futs}.items():
+        for fut, ckey in {**pc_futs, **lap_futs, **mob_futs}.items():
             hit = fut.result()
             if hit:
                 rows.append({

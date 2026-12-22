@@ -21,6 +21,8 @@ def laptop_cache_key(name: str) -> str:
     clean = re.sub(r"\b\d{2}[A-Z0-9-]+\b", "", clean).strip()
     return f"LAPTOP:{clean}"
 
+def mobile_cache_key(name: str) -> str:
+    return f"MOBILE:{name.split('(')[0].strip()}"
 
 def _get_sb_price(cache_key: str) -> dict | None:
     """Checks pre-synced nightly prices from Supabase (1 fast GET cached for 1 hour)."""
@@ -384,5 +386,64 @@ def fetch_live_laptop_price(name: str, baseline: int) -> dict | None:
         "title": best["title"],
         "stores": {h["store"]: h for h in hits},
     }
+    _CACHE[cache_key] = (now, result)
+    return result
+
+def fetch_live_mobile_price(name: str, baseline: int) -> dict | None:
+    """Queries Supabase live cache, DataBlitz, and Kimstore for live PH smartphone/tablet prices."""
+    clean = name.split("(")[0].strip()
+    cache_key = mobile_cache_key(name)
+    now = time.time()
+    if cache_key in _CACHE:
+        ts, cached = _CACHE[cache_key]
+        if now - ts < _TTL_SECONDS:
+            return cached
+    if sb_hit := _get_sb_price(cache_key):
+        _CACHE[cache_key] = (now, sb_hit)
+        return sb_hit
+
+    tokens = [w for w in clean.lower().split() if w not in ("5g", "wi-fi", "gen", "apple", "samsung")][:2]
+
+    def _check(store: str, base_url: str) -> dict | None:
+        try:
+            r = requests.get(
+                f"{base_url}/search/suggest.json?q={quote_plus(clean)}&resources[type]=product&resources[limit]=6",
+                headers=_HEADERS,
+                timeout=2.5,
+            )
+            if not r.ok:
+                return None
+            prods = r.json().get("resources", {}).get("results", {}).get("products", [])
+            matches = []
+            for p in prods:
+                if not p.get("available", True):
+                    continue
+                title = unescape(p.get("title", ""))
+                low_t = title.lower()
+                price = float(re.sub(r"[^\d.]", "", str(p.get("price", "0"))) or 0)
+                if not (baseline * 0.65 <= price <= baseline * 1.40):
+                    continue
+                if any(b in low_t for b in ("case", "cover", "tempered", "glass", "charger", "cable", "pencil", "keyboard", "strap", "folio")):
+                    continue
+                if all(t in low_t for t in tokens):
+                    url = p.get("url", "")
+                    matches.append({"store": store, "price": round(price), "title": title,
+                                    "url": f"{base_url}{url}" if url.startswith("/") else url})
+            return min(matches, key=lambda m: m["price"]) if matches else None
+        except Exception:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(_check, "DataBlitz", "https://ecommerce.datablitz.com.ph")
+        f2 = pool.submit(_check, "Kimstore", "https://kimstore.com")
+        hits = [res for f in (f1, f2) if (res := f.result()) is not None]
+
+    if not hits:
+        _CACHE[cache_key] = (now, None)
+        return None
+
+    best = min(hits, key=lambda h: h["price"])
+    result = {"store": best["store"], "price": best["price"], "url": best["url"],
+              "title": best["title"], "stores": {h["store"]: h for h in hits}}
     _CACHE[cache_key] = (now, result)
     return result

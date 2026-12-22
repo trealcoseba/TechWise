@@ -301,6 +301,61 @@ def render_laptop_cards(data: dict) -> None:
 </div>
 </div>""")
 
+def render_mobile_cards(data: dict) -> None:
+    devices = data.get("devices", [])
+    if not devices:
+        return
+    for d in devices:
+        srcs = d.get("sources", {})
+        stores_map = d.get("stores", {})
+        store_pills = []
+        for store_name, fallback_key in (("DataBlitz", "datablitz"), ("Kimstore", "kimstore"), ("Digital Walker", "digitalwalker")):
+            hit = stores_map.get(store_name)
+            if hit:
+                is_best = store_name == d.get("live_store")
+                pill_style = (
+                    f"font-size:11px;color:#09090B;font-weight:600;text-decoration:none;"
+                    f"background:{ui.ACCENT};padding:4px 9px;border-radius:6px"
+                    if is_best else
+                    "font-size:11px;color:#EDEDEF;text-decoration:none;background:#1E1E23;"
+                    "border:1px solid rgba(255,255,255,.18);padding:4px 9px;border-radius:6px"
+                )
+                store_pills.append(
+                    f'<a href="{hit["url"]}" target="_blank" rel="noopener noreferrer" '
+                    f'title="{html_lib.escape(hit.get("title", ""), quote=True)}" '
+                    f'style="{pill_style}">{store_name} ₱{hit["price"]:,} ↗</a>'
+                )
+            else:
+                store_pills.append(
+                    f'<a href="{srcs.get(fallback_key, "#")}" target="_blank" rel="noopener noreferrer" '
+                    f'style="font-size:11px;color:#8B8B94;text-decoration:none;background:#1E1E23;'
+                    f'border:1px solid rgba(255,255,255,.08);padding:4px 9px;border-radius:6px">{store_name} ↗</a>'
+                )
+        pros = " · ".join(d.get("pros", []))
+        html(f"""
+<div class="tw-lap-card">
+<div class="tw-lap-head">
+<div><span class="tw-mono" style="font-size:11px;color:#8B8B94">{html_lib.escape(d["brand"])} · {html_lib.escape(d["category"])}</span>
+<div class="tw-lap-title">{html_lib.escape(d["name"])}</div></div>
+<div class="tw-lap-price">₱{d["price_php"]:,}</div>
+</div>
+<div class="tw-lap-grid">
+<div><b>Chipset</b>{html_lib.escape(d["chipset"])}</div>
+<div><b>Memory</b>{html_lib.escape(d["memory"])}</div>
+<div><b>Display</b>{html_lib.escape(d["display"])}</div>
+<div><b>Battery</b>{html_lib.escape(d["battery"])}</div>
+<div><b>Camera</b>{html_lib.escape(d["camera"])}</div>
+</div>
+<div style="font-size:13px;color:#A1A1AA;margin-bottom:12px">
+<b style="color:#EDEDEF">Best for:</b> {html_lib.escape(d["best_for"])}<br>
+<b style="color:#EDEDEF">Highlights:</b> {html_lib.escape(pros)}
+</div>
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.06)">
+<span style="font-size:12px;color:#8B8B94">Check live PH stock:</span>
+<div style="display:flex;gap:6px;flex-wrap:wrap">{"".join(store_pills)}</div>
+</div>
+</div>""")
+
 def render_build(build: dict, key_prefix: str = "b", allow_share: bool = True) -> None:
     accent_rgb = ui.RGB
     total = sum(p[3] for p in build["parts"])
@@ -725,7 +780,11 @@ def chat() -> None:
                 with st.chat_message(m["role"], avatar=None):
                     st.markdown(m["content"])
                     if b := m.get("build"):
-                        if "_sources_only" in b:
+                        if "laptops" in b:
+                            render_laptop_cards(b)
+                        elif "devices" in b:
+                            render_mobile_cards(b)
+                        elif "_sources_only" in b:
                             render_sources(b["_sources_only"])
                         else:
                             render_build(b, key_prefix=f"m_{idx}")
@@ -778,6 +837,12 @@ def chat() -> None:
                             if "parts" in b:
                                 parts_str = ", ".join(f"{k}: {p}" for k, p, _, _ in b["parts"])
                                 txt += f"\n[Recommended PC parts: {parts_str}]"
+                            elif "laptops" in b:
+                                items_str = ", ".join(f"{l['name']} (₱{l['price_php']:,})" for l in b["laptops"])
+                                txt += f"\n[Recommended laptops: {items_str}]"
+                            elif "devices" in b:
+                                items_str = ", ".join(f"{d['name']} (₱{d['price_php']:,})" for d in b["devices"])
+                                txt += f"\n[Recommended phones/tablets: {items_str}]"
                             elif "_sources_only" in b:
                                 items_str = ", ".join(s["name"] for s in b["_sources_only"][:5])
                                 txt += f"\n[Shown product sources: {items_str}]"

@@ -13,6 +13,7 @@ from openai import APIStatusError, OpenAI
 import hardware_db as hw
 import laptop_db as ldb
 import rag_engine as rag
+import mobile_db as mdb
 
 SYSTEM_PROMPT = """You are TechWise, an expert, approachable, and objective AI hardware consultant developed by Group Veveco. Your mission is to help students, gamers, professionals, and beginners find the right computers, laptops, gadgets, and PC components tailored to their budget and practical needs.
 
@@ -125,7 +126,23 @@ TOOLS = [
                 "required": ["budget_php"]
             }
         }
-    }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "recommend_mobile_devices",
+            "description": "Recommends verified Philippine smartphones or tablets matched to budget and use case (gaming, camera, note-taking, student).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "budget_php": {"type": "integer", "description": "Budget in Philippine Pesos (e.g. 20000)."},
+                    "device_type": {"type": "string", "description": "Device type: 'phone', 'tablet', or 'any'."},
+                    "use_case": {"type": "string", "description": "Primary use: Gaming, Camera, Note-taking/Student, or General."}
+                },
+                "required": ["budget_php"]
+            }
+        }
+    },
 ]
 
 _DEAD_MODELS: set[str] = set()
@@ -237,6 +254,25 @@ def _execute_tool(fn_name: str, args: dict, tavily_key: str | None, on_status=No
         txt, srcs = rag.live_web_search_with_sources(q_str, tavily_api_key=tavily_key)
         return txt, None, srcs
 
+    if fn_name == "recommend_mobile_devices":
+        raw_b = re.sub(r"[^\d.]", "", str(args.get("budget_php") or 20000))
+        budget_val = int(float(raw_b)) if raw_b else 20000
+        dtype = str(args.get("device_type") or "any")
+        _notify(on_status, f"Comparing PH {dtype if dtype != 'any' else 'phones & tablets'} within ₱{budget_val:,}…")
+        mob_data = mdb.recommend_mobile(
+            budget_php=budget_val,
+            device_type=dtype,
+            use_case=str(args.get("use_case") or "General"),
+        )
+        llm_mob = {
+            "title": mob_data["title"],
+            "devices": [
+                {k: v for k, v in d.items() if k not in ("sources", "stores", "live_url", "live_title")}
+                for d in mob_data["devices"]
+            ],
+        }
+        return json.dumps(llm_mob, ensure_ascii=False), mob_data, []
+
     return "Unknown tool.", None, []
 
 
@@ -310,6 +346,14 @@ def _local_smart_fallback(messages: list[dict], category: str | None = None, rea
             f"**₱{(budget or 45000):,}** budget in the Philippines:\n\n{rag_tips}{note}"
         )
         return {"content": intro, "build": laps, "can_retry": True}
+        
+    is_mobile = any(k in low for k in ("phone", "smartphone", "iphone", "tablet", "ipad", "poco", "genshin", "codm", "mlbb"))
+    if is_mobile:
+        dtype = "tablet" if any(k in low for k in ("tablet", "ipad", "pad")) else "phone"
+        use_case = "Gaming" if any(k in low for k in ("gam", "genshin", "codm", "mlbb", "ultra")) else ("Note-taking & School" if any(k in low for k in ("note", "school", "study", "draw")) else "All-Rounder")
+        mobs = mdb.recommend_mobile(budget_php=budget or 22000, device_type=dtype, use_case=use_case)
+        rag_tips = rag.query_rag(user_text, n_results=2)
+        return {"content": f"Here are the top verified {dtype}s for **{use_case}** in the Philippines:\n\n{rag_tips}{note}", "build": mobs, "can_retry": True}
 
     # 4. Contextual budget & peripheral recall
     wants_periph = any(k in low for k in ("monitor", "peripheral", "keyboard", "mouse", "headset", "full set", "complete set"))
