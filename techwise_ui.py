@@ -126,7 +126,7 @@ iframe[height="1"],
   overflow: visible !important;
 }}
 [data-testid*="stChatMessageAvatar"],
-[data-testid="stChatMessage"] > div:first-child {{
+[data-testid="stChatMessage"] > div:first-child:not([data-testid="stChatMessageContent"]) {{
   display: none !important;
 }}
 [data-testid="stChatMessageContent"] p {{ font-size: 15px; line-height: 1.6; color: #D4D4D8; }}
