@@ -667,6 +667,36 @@ def decoder_panel() -> None:
 
 _ACTIVE_KEYS.clear()
 
+def _initial_thinking_label(prompt: str, is_retry: bool) -> str:
+    if is_retry:
+        return "Retrying your request…"
+    low = prompt.lower()
+    if any(k in low for k in ("laptop", "notebook", "macbook")):
+        return "Analyzing your laptop needs & budget…"
+    if any(k in low for k in ("pc", "build", "desktop", "rig", "₱", "budget")):
+        return "Analyzing your budget & hardware requirements…"
+    if any(k in low for k in ("phone", "smartphone", "tablet", "ipad")):
+        return "Finding top mobile & tablet picks…"
+    if any(k in low for k in ("compare", " vs ", "better")):
+        return "Comparing specs & value side-by-side…"
+    if any(k in low for k in ("bottleneck", "upgrade", "compatib", "psu")):
+        return "Evaluating your current hardware setup…"
+    return "Thinking through your question…"
+
+
+def _set_thinking(slot, text: str) -> None:
+    safe = html_lib.escape(text)
+    slot.markdown(
+        f'<div class="tw-thinking-card">'
+        f'<div class="tw-thinking-title">'
+        f'<svg class="tw-thinking-spark" width="16" height="16" viewBox="0 0 24 24" style="width:16px;height:16px;min-width:16px;"><path d="M12 0L14.59 9.41L24 12L14.59 14.59L12 24L9.41 14.59L0 12L9.41 9.41L12 0Z"/></svg>'
+        f'<span class="tw-thinking-text">{safe}</span>'
+        f'</div>'
+        f'<span class="tw-thinking-dots"><span></span><span></span><span></span></span>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
 def chat() -> None:
     sidebar()
     title = next((m["build"]["title"] for m in ss.messages if m.get("build") and "title" in m["build"]), ss.category or "New chat")
@@ -723,46 +753,40 @@ def chat() -> None:
 
                 with st.chat_message("assistant", avatar=None):
                     slot = st.empty()
-                    with slot.container():
-                        html("""
-<div class="tw-thinking-card">
-  <div class="tw-thinking-title">
-    <svg class="tw-thinking-spark" width="16" height="16" viewBox="0 0 24 24" style="width:16px;height:16px;min-width:16px;"><path d="M12 0L14.59 9.41L24 12L14.59 14.59L12 24L9.41 14.59L0 12L9.41 9.41L12 0Z"/></svg>
-    <span class="tw-thinking-text">Analyzing specs &amp; checking live PH prices</span>
-  </div>
-  <span class="tw-thinking-dots"><span></span><span></span><span></span></span>
-</div>""")
-                        if not ss.chat_id:
-                            initial_title = ss.category or (prompt[:36] + ("…" if len(prompt) > 36 else ""))
-                            ss.chat_id = db.create_conversation(initial_title, ss.category, user_id=_active_uid())
-                            st.query_params["chat"] = ss.chat_id
-                        db.add_message(ss.chat_id, "user", prompt)
+                    _set_thinking(slot, _initial_thinking_label(prompt, is_retry))
 
-                        history = []
-                        for m in ss.messages:
-                            if m.get("error") and not m.get("build"):
-                                continue
-                            txt = m["content"]
-                            if b := m.get("build"):
-                                if "parts" in b:
-                                    parts_str = ", ".join(f"{k}: {p}" for k, p, _, _ in b["parts"])
-                                    txt += f"\n[Recommended PC parts: {parts_str}]"
-                                elif "_sources_only" in b:
-                                    items_str = ", ".join(s["name"] for s in b["_sources_only"][:5])
-                                    txt += f"\n[Shown product sources: {items_str}]"
-                            history.append({"role": m["role"], "content": txt})
+                    if not ss.chat_id:
+                        initial_title = ss.category or (prompt[:36] + ("…" if len(prompt) > 36 else ""))
+                        ss.chat_id = db.create_conversation(initial_title, ss.category, user_id=_active_uid())
+                        st.query_params["chat"] = ss.chat_id
+                    db.add_message(ss.chat_id, "user", prompt)
 
-                        prof = _user_profile()
-                        user_ctx = db.get_user_context_summary(_active_uid(), exclude_conv_id=ss.chat_id)
-                        if prof["logged_in"]:
-                            user_ctx = f"Signed-in user: {prof['first_name']} ({prof['name']})\n{user_ctx}".strip()
+                    history = []
+                    for m in ss.messages:
+                        if m.get("error") and not m.get("build"):
+                            continue
+                        txt = m["content"]
+                        if b := m.get("build"):
+                            if "parts" in b:
+                                parts_str = ", ".join(f"{k}: {p}" for k, p, _, _ in b["parts"])
+                                txt += f"\n[Recommended PC parts: {parts_str}]"
+                            elif "_sources_only" in b:
+                                items_str = ", ".join(s["name"] for s in b["_sources_only"][:5])
+                                txt += f"\n[Shown product sources: {items_str}]"
+                        history.append({"role": m["role"], "content": txt})
 
-                        reply = get_techwise_reply(
-                            history,
-                            beginner_mode=ss.get("beginner", True),
-                            category=ss.get("category"),
-                            user_context=user_ctx,
-                        )
+                    prof = _user_profile()
+                    user_ctx = db.get_user_context_summary(_active_uid(), exclude_conv_id=ss.chat_id)
+                    if prof["logged_in"]:
+                        user_ctx = f"Signed-in user: {prof['first_name']} ({prof['name']})\n{user_ctx}".strip()
+
+                    reply = get_techwise_reply(
+                        history,
+                        beginner_mode=ss.get("beginner", True),
+                        category=ss.get("category"),
+                        user_context=user_ctx,
+                        on_status=lambda msg: _set_thinking(slot, msg),
+                    )
                     slot.empty()
 
                 build_payload = reply.get("build") or ({"_sources_only": reply["sources"]} if reply.get("sources") else None)
