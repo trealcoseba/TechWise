@@ -4,6 +4,7 @@ import uuid
 import streamlit as st
 import techwise_ui as ui
 import chat_db as db
+import rate_limit as rl
 from techwise_backend import get_techwise_reply
 
 st.set_page_config(page_title="TechWise", page_icon="🖥️", layout="wide",
@@ -171,6 +172,7 @@ def new_chat() -> None:
     st.query_params.pop("chat", None)
     _flip_slot()
     ss.page = "chat"
+    ss.pop("_rate_limit_msg", None)
 
 
 def _retry_last() -> None:
@@ -747,9 +749,15 @@ def chat() -> None:
             prompt = ss.pop("pending_prompt", None)
             if prompt:
                 is_retry = ss.pop("retrying", False)
-                ss.messages.append({"role": "user", "content": prompt})
-                with st.chat_message("user", avatar=None):
-                    st.markdown(prompt)
+                prof = _user_profile()
+                if not is_retry:
+                    allowed, limit_msg, remaining = rl.check_and_consume(_active_uid(), prof["logged_in"])
+                    if not allowed:
+                        ss["_rate_limit_msg"] = limit_msg
+                        st.rerun()
+                    ss.pop("_rate_limit_msg", None)
+                    if 0 < remaining <= 3:
+                        st.toast(f"{remaining} prompt{'s' if remaining != 1 else ''} left this hour.", icon="⏳")
 
                 with st.chat_message("assistant", avatar=None):
                     slot = st.empty()
@@ -808,6 +816,13 @@ def chat() -> None:
                     "can_retry": reply.get("can_retry", False),
                 })
                 st.rerun()
+
+    if lim_msg := ss.get("_rate_limit_msg"):
+        st.warning(f"⏳ {lim_msg}")
+        if not _user_profile()["logged_in"] and (db.auth_enabled() or _oauth_enabled("google") or _oauth_enabled("microsoft")):
+            if st.button("Sign in for free (40 prompts/hr) →", type="primary", key="rl_signin"):
+                ss.pop("_rate_limit_msg", None)
+                auth_dialog("login")
 
     if q := st.chat_input("Ask about budget, specs, or compare products…"):
         if q.strip():
