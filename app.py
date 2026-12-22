@@ -444,7 +444,7 @@ def render_auth_controls(prefix: str = "chat") -> None:
             if prof["picture"] else
             f'<div class="tw-prof-init">{html_lib.escape(initials)}</div>'
         )
-        saved_count = len(db.list_conversations(_active_uid(), limit=50))
+        saved_count = len(db.list_conversations(_active_uid(), limit=10))
 
         with st.container(key=f"{prefix}_acct"):
             if prof["picture"]:
@@ -717,29 +717,9 @@ def chat() -> None:
             prompt = ss.pop("pending_prompt", None)
             if prompt:
                 is_retry = ss.pop("retrying", False)
-                if not ss.chat_id:
-                    initial_title = ss.category or (prompt[:36] + ("…" if len(prompt) > 36 else ""))
-                    ss.chat_id = db.create_conversation(initial_title, ss.category, user_id=_active_uid())
-                    st.query_params["chat"] = ss.chat_id
-                db.add_message(ss.chat_id, "user", prompt)
-
                 ss.messages.append({"role": "user", "content": prompt})
                 with st.chat_message("user", avatar=None):
                     st.markdown(prompt)
-
-                history = []
-                for m in ss.messages:
-                    if m.get("error") and not m.get("build"):
-                        continue
-                    txt = m["content"]
-                    if b := m.get("build"):
-                        if "parts" in b:
-                            parts_str = ", ".join(f"{k}: {p}" for k, p, _, _ in b["parts"])
-                            txt += f"\n[Recommended PC parts: {parts_str}]"
-                        elif "_sources_only" in b:
-                            items_str = ", ".join(s["name"] for s in b["_sources_only"][:5])
-                            txt += f"\n[Shown product sources: {items_str}]"
-                    history.append({"role": m["role"], "content": txt})
 
                 with st.chat_message("assistant", avatar=None):
                     slot = st.empty()
@@ -752,10 +732,31 @@ def chat() -> None:
   </div>
   <div class="tw-thinking-bar"></div>
 </div>""")
+                        if not ss.chat_id:
+                            initial_title = ss.category or (prompt[:36] + ("…" if len(prompt) > 36 else ""))
+                            ss.chat_id = db.create_conversation(initial_title, ss.category, user_id=_active_uid())
+                            st.query_params["chat"] = ss.chat_id
+                        db.add_message(ss.chat_id, "user", prompt)
+
+                        history = []
+                        for m in ss.messages:
+                            if m.get("error") and not m.get("build"):
+                                continue
+                            txt = m["content"]
+                            if b := m.get("build"):
+                                if "parts" in b:
+                                    parts_str = ", ".join(f"{k}: {p}" for k, p, _, _ in b["parts"])
+                                    txt += f"\n[Recommended PC parts: {parts_str}]"
+                                elif "_sources_only" in b:
+                                    items_str = ", ".join(s["name"] for s in b["_sources_only"][:5])
+                                    txt += f"\n[Shown product sources: {items_str}]"
+                            history.append({"role": m["role"], "content": txt})
+
                         prof = _user_profile()
                         user_ctx = db.get_user_context_summary(_active_uid(), exclude_conv_id=ss.chat_id)
                         if prof["logged_in"]:
                             user_ctx = f"Signed-in user: {prof['first_name']} ({prof['name']})\n{user_ctx}".strip()
+
                         reply = get_techwise_reply(
                             history,
                             beginner_mode=ss.get("beginner", True),

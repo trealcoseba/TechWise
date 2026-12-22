@@ -181,7 +181,7 @@ def sign_in(email: str, password: str) -> tuple[bool, dict | str]:
 def _clear_db_cache() -> None:
     list_conversations.clear()
     get_messages.clear()
-
+    get_user_context_summary.clear()
 
 def claim_guest_chats(guest_uid: str, auth_uid: str) -> None:
     """Moves any chats created during the current guest session into the signed-in user's account."""
@@ -436,7 +436,7 @@ def delete_conversation(conv_id: str, user_id: str) -> None:
         conn.execute("DELETE FROM conversations WHERE id = ? AND user_id = ?", (conv_id, user_id))
     _clear_db_cache()
 
-
+@st.cache_data(ttl=120, show_spinner=False)
 def get_user_context_summary(user_id: str, exclude_conv_id: str | None = None, limit: int = 3) -> str:
     """Builds a brief summary of the user's past chats/builds for long-term context."""
     convs = [c for c in list_conversations(user_id, limit=limit + 1) if c["id"] != exclude_conv_id][:limit]
