@@ -727,10 +727,10 @@ def chat() -> None:
                         html("""
 <div class="tw-thinking-card">
   <div class="tw-thinking-title">
-    <svg class="tw-thinking-spark" width="18" height="18" viewBox="0 0 24 24" style="width:18px;height:18px;min-width:18px;"><path d="M12 0L14.59 9.41L24 12L14.59 14.59L12 24L9.41 14.59L0 12L9.41 9.41L12 0Z"/></svg>
-    <span>TechWise is querying PH stores &amp; verifying specs…</span>
+    <svg class="tw-thinking-spark" width="16" height="16" viewBox="0 0 24 24" style="width:16px;height:16px;min-width:16px;"><path d="M12 0L14.59 9.41L24 12L14.59 14.59L12 24L9.41 14.59L0 12L9.41 9.41L12 0Z"/></svg>
+    <span class="tw-thinking-text">Analyzing specs &amp; checking live PH prices</span>
   </div>
-  <div class="tw-thinking-bar"></div>
+  <span class="tw-thinking-dots"><span></span><span></span><span></span></span>
 </div>""")
                         if not ss.chat_id:
                             initial_title = ss.category or (prompt[:36] + ("…" if len(prompt) > 36 else ""))

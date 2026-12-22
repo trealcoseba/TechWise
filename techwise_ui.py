@@ -397,61 +397,96 @@ iframe[height="1"],
   text-transform: uppercase;
 }}
 
-/* ---------- premium AI thinking card & shimmer ---------- */
-@keyframes tw-shimmer {{
-  0% {{ background-position: -600px 0; }}
-  100% {{ background-position: 600px 0; }}
+/* ---------- premium AI thinking pill (border beam + text shimmer) ---------- */
+@keyframes tw-border-flow {{
+  0% {{ background-position: 0% 50%, 0% 50%; }}
+  100% {{ background-position: 0% 50%, 200% 50%; }}
 }}
-@keyframes tw-spin-slow {{
-  0% {{ transform: rotate(0deg); }}
-  100% {{ transform: rotate(360deg); }}
+@keyframes tw-text-shimmer {{
+  0% {{ background-position: 100% 50%; }}
+  100% {{ background-position: -100% 50%; }}
+}}
+@keyframes tw-spark-breathe {{
+  0%, 100% {{ transform: scale(1); opacity: 1; filter: drop-shadow(0 0 6px var(--tw-glow)); }}
+  50% {{ transform: scale(0.84); opacity: 0.55; filter: drop-shadow(0 0 2px var(--tw-glow)); }}
+}}
+@keyframes tw-dot-wave {{
+  0%, 80%, 100% {{ opacity: 0.25; transform: scale(0.85); }}
+  40% {{ opacity: 1; transform: scale(1.15); }}
 }}
 .tw-thinking-card {{
-  background: #121216;
-  border: 1px solid rgba(184, 242, 90, 0.22);
-  border-radius: 16px;
-  padding: 16px 20px;
-  margin: 6px 0;
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, .05);
+  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-width: 680px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 18px;
+  margin: 6px 0;
+  max-width: 540px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, #16161B, #101014) padding-box,
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.08) 0%,
+      rgba(184, 242, 90, 0.78) 25%,
+      rgba(103, 232, 249, 0.68) 50%,
+      rgba(184, 242, 90, 0.78) 75%,
+      rgba(255, 255, 255, 0.08) 100%
+    ) border-box;
+  background-size: 100% 100%, 200% 100%;
+  animation: tw-border-flow 2.8s linear infinite;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), 0 0 22px rgba({RGB}, 0.08);
 }}
 .tw-thinking-title {{
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  font-weight: 500;
-  color: #EDEDEF;
-  letter-spacing: -0.01em;
+  gap: 11px;
+  min-width: 0;
 }}
 .tw-thinking-spark {{
-  width: 18px !important;
-  height: 18px !important;
-  min-width: 18px !important;
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
   flex-shrink: 0;
   fill: var(--tw-accent);
-  filter: drop-shadow(0 0 8px var(--tw-glow));
-  animation: tw-spin-slow 8s linear infinite;
+  animation: tw-spark-breathe 1.8s ease-in-out infinite;
 }}
-.tw-thinking-bar {{
-  height: 3px;
-  width: 100%;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .06);
-  overflow: hidden;
-  position: relative;
+.tw-thinking-text {{
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  background: linear-gradient(
+    90deg,
+    #8B8B94 0%,
+    #8B8B94 34%,
+    #FFFFFF 49%,
+    var(--tw-accent) 56%,
+    #8B8B94 70%,
+    #8B8B94 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: tw-text-shimmer 2.2s ease-in-out infinite;
 }}
-.tw-thinking-bar::after {{
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(184, 242, 90, 0.2), var(--tw-accent), #67E8F9, var(--tw-accent), rgba(184, 242, 90, 0.2), transparent);
-  background-size: 500px 100%;
-  animation: tw-shimmer 1.5s infinite linear;
+.tw-thinking-dots {{
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
 }}
+.tw-thinking-dots span {{
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--tw-accent);
+  animation: tw-dot-wave 1.4s ease-in-out infinite;
+}}
+.tw-thinking-dots span:nth-child(2) {{ animation-delay: 0.18s; }}
+.tw-thinking-dots span:nth-child(3) {{ animation-delay: 0.36s; }}
 
 @media (max-width: 860px) {{ .tw-hero h1 {{ font-size: 46px !important; }} }}
 </style>
