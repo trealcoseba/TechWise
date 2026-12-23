@@ -369,12 +369,14 @@ def render_build(build: dict, key_prefix: str = "b", allow_share: bool = True) -
         f'<td>{w}</td><td class="tw-mono tw-num" style="text-align:right;white-space:nowrap">₱{c:,}</td></tr>'
         for k, p, w, c in build["parts"])
     html(f"""
+<div class="tw-table-wrap">
 <table>
 <thead><tr><th>Part</th><th>Recommended</th><th>Why it’s here</th><th style="text-align:right">Est. price</th></tr></thead>
 <tbody>{rows}
 <tr><td colspan="3" style="color:#EDEDEF;font-weight:500">Estimated total</td>
 <td class="tw-num" style="text-align:right;font-size:20px;font-weight:600;color:{ui.ACCENT}">₱{total:,}</td></tr>
-</tbody></table>""")
+</tbody></table>
+</div>""")
 
     shares = sorted(build["parts"], key=lambda p: -p[3])
     alphas = [1, .82, .68, .55, .44, .34, .26, .19, .13]

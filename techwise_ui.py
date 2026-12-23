@@ -487,8 +487,56 @@ iframe[height="1"],
 .tw-thinking-dots span:nth-child(2) {{ animation-delay: 0.18s; }}
 .tw-thinking-dots span:nth-child(3) {{ animation-delay: 0.36s; }}
 
-@media (max-width: 860px) {{ .tw-hero h1 {{ font-size: 46px !important; }} }}
-</style>
+.tw-table-wrap {{
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 16px;
+}}
+
+/* ---------- mobile-first responsive polish ---------- */
+@media (max-width: 860px) {{
+  .block-container {{
+    padding-top: 3.2rem !important;
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+  }}
+  .tw-hero {{ padding: 18px 0 4px; gap: 14px; }}
+  .tw-hero h1 {{ font-size: 42px !important; }}
+  .tw-sub {{ font-size: 15px; }}
+  .st-key-tw_cta {{ padding: 36px 20px 32px; border-radius: 20px; }}
+  .st-key-tw_cta h2 {{ font-size: 32px !important; }}
+  [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {{
+    max-width: 88% !important;
+    padding: 10px 14px !important;
+  }}
+  [data-testid="stButtonGroup"] > div {{
+    flex-wrap: wrap !important;
+  }}
+  [data-testid="stTextInput"] input,
+  [data-testid="stChatInput"] textarea {{
+    font-size: 16px !important;
+  }}
+  .tw-thinking-card {{
+    max-width: 100%;
+    padding: 11px 14px;
+  }}
+  .tw-thinking-text {{ font-size: 13px; }}
+  .tw-lap-card {{ padding: 16px; }}
+  [data-testid="stChatMessageContent"] th,
+  [data-testid="stChatMessageContent"] td {{
+    padding: 8px 10px;
+    font-size: 12px;
+  }}
+}}
+
+@media (max-width: 520px) {{
+  .tw-hero h1 {{ font-size: 34px !important; }}
+  .tw-empty h2 {{ font-size: 24px !important; }}
+  .tw-lap-grid {{ grid-template-columns: 1fr; }}
+  .tw-lap-title {{ font-size: 15px; }}
+  .tw-lap-price {{ font-size: 18px; }}
+}}
 """
 
 
