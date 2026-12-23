@@ -6,6 +6,7 @@ import json
 import os
 import re
 import time
+from datetime import datetime, timedelta, timezone
 import requests
 import streamlit as st
 from openai import APIStatusError, OpenAI
@@ -290,13 +291,27 @@ def _extract_budget(text: str) -> int | None:
     return None
 
 
+def _local_web_answer(user_text: str, note: str) -> dict:
+    """Answers a general question with hardware tips + live web search."""
+    tavily_key = _get_secret("TAVILY_API_KEY")
+    web_hits, web_srcs = rag.live_web_search_with_sources(f"{user_text} Philippines price specs", tavily_api_key=tavily_key)
+    if not web_srcs:
+        web_hits = "I couldn't find live results for that right now."
+    rag_tips = rag.query_rag(user_text, n_results=2)
+    return {
+        "content": f"**Recommended Specs & Advice:**\n{rag_tips}\n\n{web_hits}{note}",
+        "sources": _finalize_sources(web_srcs, web_hits),
+        "can_retry": True,
+    }
+
+
 def _local_smart_fallback(messages: list[dict], category: str | None = None, reason: str = "") -> dict:
     """Handles user prompts locally via Deterministic Builder + Laptop Catalog + ChromaDB RAG + Live Web Search if cloud AI fails."""
     user_text = messages[-1]["content"]
     low = user_text.lower().strip()
     clean_low = low.strip("!?., ")
     budget = _extract_budget(user_text)
-    note = f"\n\n*(Cloud AI busy — answered via local engine & live search. Details: `{reason[:120]}`)*" if reason else ""
+    note = "\n\n*(Cloud AI busy — answered via local engine & live search. Tap Retry for a full answer.)*" if reason else ""
 
     # 1. Warm, natural greetings
     if clean_low in ("hi", "hello", "hey", "yo", "sup", "good morning", "good afternoon", "good evening"):
@@ -332,6 +347,12 @@ def _local_smart_fallback(messages: list[dict], category: str | None = None, rea
 
     # 3. Structured Philippine laptop recommendations
     is_laptop = any(k in low for k in ("laptop", "notebook", "macbook", "vivobook", "ideapad", "loq", "nitro", "legion", "swift", "victus", "tuf"))
+    wants_laptop_picks = budget is not None or any(k in low for k in (
+        "recommend", "suggest", "best", "looking for", "need a", "want a", "to buy", "cheap", "budget",
+        "laptop for", "notebook for", "macbook for", "which laptop", "what laptop", "good laptop", "gaming laptop",
+    ))
+    if is_laptop and not wants_laptop_picks:
+        return _local_web_answer(user_text, note)
     if is_laptop:
         use_case = (
             "Gaming" if any(k in low for k in ("gam", "fps", "esport"))
@@ -341,9 +362,9 @@ def _local_smart_fallback(messages: list[dict], category: str | None = None, rea
         )
         laps = ldb.recommend_laptops(budget_php=budget or 45000, use_case=use_case)
         rag_tips = rag.query_rag(user_text, n_results=2)
+        budget_txt = f"within your **₱{budget:,}** budget" if budget else "around **₱45,000** (tell me your budget for closer picks)"
         intro = (
-            f"Here are the top verified laptops for **{use_case}** within your "
-            f"**₱{(budget or 45000):,}** budget in the Philippines:\n\n{rag_tips}{note}"
+            f"Here are the top verified laptops for **{use_case}** {budget_txt} in the Philippines:\n\n{rag_tips}{note}"
         )
         return {"content": intro, "build": laps, "can_retry": True}
         
@@ -403,14 +424,8 @@ def _local_smart_fallback(messages: list[dict], category: str | None = None, rea
             return {"content": f"**Compatibility & Upgrade Check:**\n{compat_out}\n\n**Hardware Guidelines:**\n{rag_tips}{note}", "can_retry": True}
 
     # 7. General gadgets, monitors, and web search
-    tavily_key = _get_secret("TAVILY_API_KEY")
-    web_hits, web_srcs = rag.live_web_search_with_sources(f"{user_text} Philippines price specs", tavily_api_key=tavily_key)
-    rag_tips = rag.query_rag(user_text, n_results=2)
-    return {
-        "content": f"**Recommended Specs & Advice:**\n{rag_tips}\n\n{web_hits}{note}",
-        "sources": _finalize_sources(web_srcs, web_hits),
-        "can_retry": True,
-    }
+    return _local_web_answer(user_text, note)
+
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def _fetch_free_gemini_models(api_key: str) -> list[str]:
@@ -466,7 +481,7 @@ def _post_gemini_with_fallback(api_key: str, candidates: list[str], payload: dic
     """Posts to Gemini generateContent, skipping dead 404s and falling back on timeouts/429/503."""
     tried = []
     last_msg = ""
-    for model in candidates[:2]:
+    for model in candidates[:4]:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         try:
             r = requests.post(url, json=payload, timeout=12)
@@ -575,26 +590,12 @@ def _run_gemini(api_key: str, system_text: str, messages: list[dict], tavily_key
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def _fetch_groq_models(api_key: str) -> list[str]:
-    """Fetches and ranks active chat models available on this Groq API key (cached 1 hour)."""
+    """Lists tool-capable chat models available on this Groq API key (cached 1 hour)."""
     client = OpenAI(api_key=api_key, base_url="https://api.groq.com/openai/v1", timeout=8.0, max_retries=0)
-    skip_words = ("whisper", "guard", "tts", "orpheus", "playai", "distil", "compound")
-    discovered = [
-        m.id for m in client.models.list()
-        if not any(w in m.id.lower() for w in skip_words)
-    ]
-    preferred = [
-        "llama-3.3-70b-versatile",
-        "meta-llama/llama-4-scout-17b-16e-instruct",
-        "meta-llama/llama-4-maverick-17b-128e-instruct",
-        "llama-3.1-8b-instant",
-        "openai/gpt-oss-120b",
-        "qwen/qwen3-32b",
-    ]
-    ordered = [m for m in preferred if m in discovered]
-    for m in discovered:
-        if m not in ordered:
-            ordered.append(m)
-    return ordered or preferred
+    discovered = {m.id for m in client.models.list()}
+    # Only models that support tool calling: https://console.groq.com/docs/tool-use/overview
+    tool_models = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+    return [m for m in tool_models if m in discovered]
 
 
 def _parse_text_tool_calls(text: str) -> list[tuple[str, dict]]:
@@ -772,7 +773,12 @@ def get_techwise_reply(
     )
     cat_note = f"\n[Selected sidebar category: {category}]" if category else ""
     mem_note, window_msgs = _prepare_memory(messages, user_context)
-    system_text = SYSTEM_PROMPT + mode_note + cat_note + mem_note
+    today = datetime.now(timezone(timedelta(hours=8))).strftime("%B %d, %Y")
+    date_note = (
+        f"\n[Today's date in the Philippines: {today}. Your training data may be outdated, so call "
+        "`web_search_prices_and_gadgets` before saying a product is unreleased or does not exist.]"
+    )
+    system_text = SYSTEM_PROMPT + date_note + mode_note + cat_note + mem_note
     tavily_key = _get_secret("TAVILY_API_KEY")
 
     errors = []

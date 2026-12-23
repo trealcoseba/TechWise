@@ -496,8 +496,9 @@ iframe[height="1"],
 
 /* ---------- mobile-first responsive polish ---------- */
 @media (max-width: 860px) {{
+  [data-testid="stHeader"] {{ background: var(--tw-bg) !important; }}
   .block-container {{
-    padding-top: 3.2rem !important;
+    padding-top: 4.5rem !important;
     padding-left: 1rem !important;
     padding-right: 1rem !important;
   }}
