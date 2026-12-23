@@ -818,6 +818,10 @@ def chat() -> None:
                     if 0 < remaining <= 3:
                         st.toast(f"{remaining} prompt{'s' if remaining != 1 else ''} left this hour.", icon="⏳")
 
+                ss.messages.append({"role": "user", "content": prompt})
+                with st.chat_message("user", avatar=None):
+                    st.markdown(prompt)
+
                 with st.chat_message("assistant", avatar=None):
                     slot = st.empty()
                     _set_thinking(slot, _initial_thinking_label(prompt, is_retry))
