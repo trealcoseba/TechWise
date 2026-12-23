@@ -6,6 +6,17 @@ import techwise_ui as ui
 import chat_db as db
 import rate_limit as rl
 from techwise_backend import get_techwise_reply
+from datetime import datetime, timedelta, timezone
+
+PHT = timezone(timedelta(hours=8))
+
+
+def _to_pht(iso_str: str) -> str:
+    try:
+        dt = datetime.fromisoformat(str(iso_str).replace("Z", "+00:00"))
+        return dt.astimezone(PHT).strftime("%b %d, %Y · %I:%M %p PHT")
+    except Exception:
+        return str(iso_str)[:16]
 
 st.set_page_config(page_title="TechWise", page_icon="🖥️", layout="wide",
                    initial_sidebar_state="expanded")
@@ -970,7 +981,7 @@ def admin_dashboard_view() -> None:
             {
                 "Rating": "👍 Good" if f.get("rating") == 1 else "👎 Needs work",
                 "User Prompt": f.get("prompt_preview") or "(no preview)",
-                "Date": str(f.get("created_at", ""))[:16].replace("T", " "),
+                "Date": _to_pht(f.get("created_at", "")),
             }
             for f in fb
             if not only_down or f.get("rating") == 0
@@ -983,12 +994,12 @@ def admin_dashboard_view() -> None:
     with t_prices:
         prices = stats["live_prices"]
         if prices:
-            last_sync = str(prices[0].get("updated_at", ""))[:16].replace("T", " ")
-            st.caption(f"Last nightly sync (UTC): **{last_sync}** · **{len(prices)}** items cached")
+            last_sync = _to_pht(prices[0].get("updated_at", ""))
+            st.caption(f"Last nightly sync: **{last_sync}** · **{len(prices)}** items cached")
             st.dataframe(
                 [
                     {"Item": p["cache_key"], "Store": p["store"], "Price (₱)": f"₱{p['price']:,}",
-                     "Synced": str(p.get("updated_at", ""))[:10]}
+                     "Synced": _to_pht(p.get("updated_at", ""))}
                     for p in prices
                 ],
                 use_container_width=True,
@@ -1002,7 +1013,7 @@ def admin_dashboard_view() -> None:
             st.dataframe(
                 [
                     {"Title": c.get("title"), "Category": c.get("category") or "General",
-                     "Updated": str(c.get("updated_at", ""))[:16].replace("T", " ")}
+                     "Updated": _to_pht(c.get("updated_at", ""))}
                     for c in stats["recent_chats"]
                 ],
                 use_container_width=True,
