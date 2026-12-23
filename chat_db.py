@@ -4,6 +4,7 @@ and falls back to local SQLite automatically when offline or unconfigured.
 
 from contextlib import closing
 from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -557,36 +558,27 @@ def get_admin_stats() -> dict:
     if creds := _sb_creds():
         url, key = creds
         headers = _sb_headers(key)
-        try:
-            r_c = requests.get(
-                f"{url}/rest/v1/conversations?select=id,user_id,title,category,updated_at&order=updated_at.desc&limit=200",
-                headers=headers, timeout=10,
-            )
-            if r_c.ok:
-                convs = r_c.json()
-                stats["total_chats"] = len(convs)
-                stats["unique_users"] = len({c.get("user_id") for c in convs if c.get("user_id")})
-                stats["recent_chats"] = convs[:30]
 
-            r_s = requests.get(f"{url}/rest/v1/shared_builds?select=id&limit=500", headers=headers, timeout=10)
-            if r_s.ok:
-                stats["shared_builds"] = len(r_s.json())
+        def _get(path: str):
+            try:
+                r = requests.get(f"{url}/rest/v1/{path}", headers=headers, timeout=8)
+                return r.json() if r.ok else []
+            except Exception:
+                return []
 
-            r_f = requests.get(
-                f"{url}/rest/v1/feedback?select=rating,prompt_preview,created_at&order=created_at.desc&limit=100",
-                headers=headers, timeout=10,
-            )
-            if r_f.ok:
-                stats["feedback"] = r_f.json()
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            f_c = pool.submit(_get, "conversations?select=id,user_id,title,category,updated_at&order=updated_at.desc&limit=200")
+            f_s = pool.submit(_get, "shared_builds?select=id&limit=500")
+            f_f = pool.submit(_get, "feedback?select=rating,prompt_preview,created_at&order=created_at.desc&limit=100")
+            f_p = pool.submit(_get, "live_prices?select=cache_key,store,price,updated_at&order=updated_at.desc&limit=200")
 
-            r_p = requests.get(
-                f"{url}/rest/v1/live_prices?select=cache_key,store,price,updated_at&order=updated_at.desc&limit=200",
-                headers=headers, timeout=10,
-            )
-            if r_p.ok:
-                stats["live_prices"] = r_p.json()
-        except Exception as e:
-            stats["error"] = str(e)
+            convs = f_c.result()
+            stats["total_chats"] = len(convs)
+            stats["unique_users"] = len({c.get("user_id") for c in convs if c.get("user_id")})
+            stats["recent_chats"] = convs[:30]
+            stats["shared_builds"] = len(f_s.result())
+            stats["feedback"] = f_f.result()
+            stats["live_prices"] = f_p.result()
         return stats
 
     _init_sqlite()

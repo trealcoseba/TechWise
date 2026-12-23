@@ -907,12 +907,6 @@ def chat() -> None:
                 ss.pop("_rate_limit_msg", None)
                 auth_dialog("login")
 
-    if q := st.chat_input("Ask about budget, specs, or compare products…"):
-        if q.strip():
-            ss.pending_prompt = q.strip()
-            st.rerun()
-    st.caption("TechWise can make mistakes. Verify prices, availability and specs with official sources.")
-
 _ACTIVE_KEYS.clear()
 
 def shared_build_view(build: dict) -> None:
@@ -1019,9 +1013,11 @@ def admin_dashboard_view() -> None:
 
 # router
 page_slot = st.empty()
+chat_slot = st.empty()
 shared_bid = st.query_params.get("build")
 
 if shared_bid and re.match(r"^[a-f0-9]{8}$", str(shared_bid)):
+    chat_slot.empty()
     shared_b = db.get_shared_build(str(shared_bid))
     if shared_b:
         with page_slot.container():
@@ -1037,11 +1033,19 @@ if shared_bid and re.match(r"^[a-f0-9]{8}$", str(shared_bid)):
                 st.query_params.pop("build", None)
                 st.rerun()
 elif (ss.page == "admin" or st.query_params.get("admin") == "1") and _is_admin():
+    chat_slot.empty()
     with page_slot.container():
         admin_dashboard_view()
 elif ss.page == "landing":
+    chat_slot.empty()
     with page_slot.container():
         landing()
 else:
     page_slot.empty()
-    chat()
+    with chat_slot.container():
+        chat()
+    if q := st.chat_input("Ask about budget, specs, or compare products…"):
+        if q.strip():
+            ss.pending_prompt = q.strip()
+            st.rerun()
+    st.caption("TechWise can make mistakes. Verify prices, availability and specs with official sources.")
