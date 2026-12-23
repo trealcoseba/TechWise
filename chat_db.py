@@ -541,3 +541,64 @@ def save_feedback(user_id: str, conv_id: str | None, msg_idx: int, rating: int, 
                VALUES (?, ?, ?, ?, ?, ?)""",
             (user_id, conv_id, msg_idx, rating, prompt_preview[:140], now),
         )
+
+@st.cache_data(ttl=30, show_spinner=False)
+def get_admin_stats() -> dict:
+    """Fetches high-level analytics from Supabase (or local SQLite) for the admin dashboard."""
+    stats = {
+        "total_chats": 0,
+        "unique_users": 0,
+        "shared_builds": 0,
+        "recent_chats": [],
+        "feedback": [],
+        "live_prices": [],
+    }
+
+    if creds := _sb_creds():
+        url, key = creds
+        headers = _sb_headers(key)
+        try:
+            r_c = requests.get(
+                f"{url}/rest/v1/conversations?select=id,user_id,title,category,updated_at&order=updated_at.desc&limit=200",
+                headers=headers, timeout=10,
+            )
+            if r_c.ok:
+                convs = r_c.json()
+                stats["total_chats"] = len(convs)
+                stats["unique_users"] = len({c.get("user_id") for c in convs if c.get("user_id")})
+                stats["recent_chats"] = convs[:30]
+
+            r_s = requests.get(f"{url}/rest/v1/shared_builds?select=id&limit=500", headers=headers, timeout=10)
+            if r_s.ok:
+                stats["shared_builds"] = len(r_s.json())
+
+            r_f = requests.get(
+                f"{url}/rest/v1/feedback?select=rating,prompt_preview,created_at&order=created_at.desc&limit=100",
+                headers=headers, timeout=10,
+            )
+            if r_f.ok:
+                stats["feedback"] = r_f.json()
+
+            r_p = requests.get(
+                f"{url}/rest/v1/live_prices?select=cache_key,store,price,updated_at&order=updated_at.desc&limit=200",
+                headers=headers, timeout=10,
+            )
+            if r_p.ok:
+                stats["live_prices"] = r_p.json()
+        except Exception as e:
+            stats["error"] = str(e)
+        return stats
+
+    _init_sqlite()
+    with closing(_connect()) as conn, conn:
+        convs = [dict(r) for r in conn.execute(
+            "SELECT id, user_id, title, category, updated_at FROM conversations ORDER BY updated_at DESC LIMIT 200"
+        ).fetchall()]
+        stats["total_chats"] = len(convs)
+        stats["unique_users"] = len({c["user_id"] for c in convs})
+        stats["recent_chats"] = convs[:30]
+        stats["shared_builds"] = conn.execute("SELECT COUNT(*) FROM shared_builds").fetchone()[0]
+        stats["feedback"] = [dict(r) for r in conn.execute(
+            "SELECT rating, prompt_preview, created_at FROM feedback ORDER BY id DESC LIMIT 100"
+        ).fetchall()]
+    return stats

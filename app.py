@@ -151,6 +151,14 @@ def _user_profile() -> dict:
 
     return {"logged_in": False, "name": "Guest", "first_name": "", "email": "", "picture": "", "provider": "Guest"}
 
+def _is_admin() -> bool:
+    prof = _user_profile()
+    if not prof["logged_in"] or not prof["email"]:
+        return False
+    raw = str(db._get_secret("ADMIN_EMAILS") or "")
+    admins = {e.strip().lower() for e in raw.split(",") if e.strip()}
+    return prof["email"].strip().lower() in admins
+
 def _flip_slot() -> None:
     ss.slot_idx = 1 - ss.get("slot_idx", 0)
 
@@ -524,6 +532,10 @@ def render_auth_controls(prefix: str = "chat") -> None:
 <div style="font-size:12px;color:#8B8B94;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{html_lib.escape(prof["email"])}</div>
 <div style="font-size:11px;color:{ui.ACCENT};margin-top:2px">{prof["provider"]} · {saved_count} saved chats</div>
 </div></div>""")
+                if _is_admin():
+                    if st.button("Admin Dashboard", icon=":material/analytics:", use_container_width=True, key=f"{prefix}_admin"):
+                        ss.page = "admin"
+                        st.rerun()
                 if st.button("Sign out", icon=":material/logout:", use_container_width=True, key=f"{prefix}_logout"):
                     ss.pop("_claimed_for", None)
                     ss.pop("auth_user_id", None)
@@ -917,6 +929,94 @@ def shared_build_view(build: dict) -> None:
     st.markdown(build.get("intro", ""))
     render_build(build, key_prefix="shared", allow_share=False)
 
+def admin_dashboard_view() -> None:
+    top_l, top_r1, top_r2 = st.columns([4, 1, 1.2], vertical_alignment="center")
+    with top_l:
+        html(ui.logo())
+    with top_r1:
+        if st.button("↻ Refresh", use_container_width=True):
+            db.get_admin_stats.clear()
+            st.rerun()
+    with top_r2:
+        if st.button("← Back to app", type="primary", use_container_width=True):
+            st.query_params.pop("admin", None)
+            ss.page = "chat"
+            st.rerun()
+
+    st.markdown("### Admin Analytics & Feedback")
+    st.divider()
+
+    stats = db.get_admin_stats()
+    if err := stats.get("error"):
+        st.error(f"Could not load stats: {err}")
+
+    fb = stats["feedback"]
+    up = sum(1 for f in fb if f.get("rating") == 1)
+    down = sum(1 for f in fb if f.get("rating") == 0)
+    sat = f"{round(up / (up + down) * 100)}%" if (up + down) else "—"
+
+    kpis = [
+        ("Total Chats", f"{stats['total_chats']:,}"),
+        ("Unique Users", f"{stats['unique_users']:,}"),
+        ("Shared Builds", f"{stats['shared_builds']:,}"),
+        ("Satisfaction", f"{sat} ({up}👍 / {down}👎)"),
+    ]
+    kpi_html = "".join(f'<div class="tw-surf tw-stat"><span>{l}</span><span>{v}</span></div>' for l, v in kpis)
+    html(f'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px">{kpi_html}</div>')
+
+    t_fb, t_prices, t_chats = st.tabs([
+        f"Feedback ({len(fb)})",
+        f"Live Prices ({len(stats['live_prices'])})",
+        f"Recent Chats ({len(stats['recent_chats'])})",
+    ])
+
+    with t_fb:
+        only_down = st.toggle("Show 👎 negative feedback only", value=False)
+        rows = [
+            {
+                "Rating": "👍 Good" if f.get("rating") == 1 else "👎 Needs work",
+                "User Prompt": f.get("prompt_preview") or "(no preview)",
+                "Date": str(f.get("created_at", ""))[:16].replace("T", " "),
+            }
+            for f in fb
+            if not only_down or f.get("rating") == 0
+        ]
+        if rows:
+            st.dataframe(rows, use_container_width=True, hide_index=True)
+        else:
+            st.info("No matching feedback entries yet.")
+
+    with t_prices:
+        prices = stats["live_prices"]
+        if prices:
+            last_sync = str(prices[0].get("updated_at", ""))[:16].replace("T", " ")
+            st.caption(f"Last nightly sync (UTC): **{last_sync}** · **{len(prices)}** items cached")
+            st.dataframe(
+                [
+                    {"Item": p["cache_key"], "Store": p["store"], "Price (₱)": f"₱{p['price']:,}",
+                     "Synced": str(p.get("updated_at", ""))[:10]}
+                    for p in prices
+                ],
+                use_container_width=True,
+                hide_index=True,
+            )
+        else:
+            st.info("No synced live prices found in Supabase yet.")
+
+    with t_chats:
+        if stats["recent_chats"]:
+            st.dataframe(
+                [
+                    {"Title": c.get("title"), "Category": c.get("category") or "General",
+                     "Updated": str(c.get("updated_at", ""))[:16].replace("T", " ")}
+                    for c in stats["recent_chats"]
+                ],
+                use_container_width=True,
+                hide_index=True,
+            )
+        else:
+            st.info("No conversations recorded yet.")
+
 # router
 page_slot = st.empty()
 shared_bid = st.query_params.get("build")
@@ -936,6 +1036,9 @@ if shared_bid and re.match(r"^[a-f0-9]{8}$", str(shared_bid)):
             if st.button("Go to TechWise Home →", type="primary"):
                 st.query_params.pop("build", None)
                 st.rerun()
+elif (ss.page == "admin" or st.query_params.get("admin") == "1") and _is_admin():
+    with page_slot.container():
+        admin_dashboard_view()
 elif ss.page == "landing":
     with page_slot.container():
         landing()
