@@ -98,7 +98,8 @@ def query_rag(query: str, n_results: int = 3) -> str:
         docs = res.get("documents", [[]])[0]
         return "\n\n".join(f"- {d}" for d in docs) if docs else "No relevant guide found."
     except Exception as e:
-        return f"RAG lookup unavailable: {e}"
+        print(f"[TechWise] RAG lookup failed: {e}")
+        return "General hardware tips are unavailable right now."
 
 
 def live_web_search_with_sources(query: str, tavily_api_key: str | None = None) -> tuple[str, list[dict]]:

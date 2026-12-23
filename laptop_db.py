@@ -258,7 +258,8 @@ def recommend_laptops(budget_php: int, use_case: str = "General", max_results: i
         return score
 
     ranked = sorted(LAPTOPS, key=_score, reverse=True)
-    picks = [lap for lap in ranked if _score(lap) > 0][:max_results]
+    # Take a few extra picks, since live prices can push some over budget
+    picks = [lap for lap in ranked if _score(lap) > 0][:max_results * 2]
 
     if not picks:
         # Fallback to the closest laptop below budget
@@ -279,6 +280,10 @@ def recommend_laptops(budget_php: int, use_case: str = "General", max_results: i
                 card["stores"] = live.get("stores", {})
             card["sources"] = _laptop_sources(lap["name"])
             laptop_cards.append(card)
+
+    # Re-check the budget (same 6% stretch) now that live prices are in
+    within_budget = [c for c in laptop_cards if c["price_php"] <= budget_php * 1.06]
+    laptop_cards = (within_budget or sorted(laptop_cards, key=lambda c: c["price_php"]))[:max_results]
 
     return {
         "title": f"Top laptops for {use_case} (within ~₱{budget_php // 1000}K)",
